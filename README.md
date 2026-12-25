@@ -10,7 +10,7 @@ KRX(한국거래소) 상장규정·공시규정·업무규정·상장적격성 �
 | 조문 원문 | `rule.krx.co.kr` (KRX 법무포털) | 호출할 때마다 실시간 조회 | 항상 최신 개정본 |
 | 별표 목록·개정일 | 같은 조문 응답 HTML | 조문과 함께 실시간 파싱(추가 요청 없음) | 항상 최신 |
 | 별표 본문 | PDF Vector DB MCP 서버의 `krx_listing_disclosure` 컬렉션 | 호출 시 서버 간 조회 | 저장본 기준(개정일 불일치는 경고) |
-| 해설·요건표 | `regulation.krx.co.kr`, `listing.krx.co.kr`, KIND 해설서 PDF | 주 1회 크롤링한 정적 데이터(`data/krx_pages.json`) | 최대 1주 시차 |
+| 해설·요건표 | `regulation.krx.co.kr`, `listing.krx.co.kr`, KIND 해설서 PDF | 자동 수집한 정적 데이터(`data/krx_pages.json`) — KIND 주 1회, 제도 해설 4주마다(직접 접속이 막힌 동안) | 응답의 `해설 수집일`로 확인 |
 
 ## 데이터 획득 방식 — 공식 API가 아니라 스크래핑
 
@@ -143,9 +143,12 @@ Actions 탭 "KRX 규정 재크롤링 및 자동 배포" → "Run workflow"로 �
 
 1. 사이트맵 재수집으로 URL 목록 갱신 — 실패해도 저장소의 기존 URL 목록으로 계속 진행
 2. 해설 페이지 전체 재크롤링 (`crawl_krx.py`)
-3. KIND 해설서 PDF 크롤링 (`crawl_kind_pdf.py`)
-4. 재분류 후 `data/krx_pages.json` 생성 — 앞 단계가 중간에 끊겨도 수집된 만큼으로 진행
-5. 변경이 있을 때만 자동 커밋·푸시 → Vercel이 push를 감지해 자동 재배포
+3. 제도 해설(`regulation.krx.co.kr`)을 직접 못 받았고 수집일이 25일 이상 지났으면 Nimble로 수집
+   (`collect_nimble.py`, 실제로는 4주마다). 키는 이 저장소에 없고, web-reader-mcp의 `/api/krx-pages`를
+   GitHub Actions 신원 토큰(`id-token: write`)으로 부른다. `listing.krx.co.kr`은 robots.txt를 확인하지 못해 대상이 아니다
+4. KIND 해설서 PDF 크롤링 (`crawl_kind_pdf.py`)
+5. 재분류 후 `data/krx_pages.json` 생성 — 앞 단계가 중간에 끊겨도 수집된 만큼으로 진행
+6. 변경이 있을 때만 자동 커밋·푸시 → Vercel이 push를 감지해 자동 재배포
 
 조문 원문 층은 매 호출 실시간 조회이므로 이 워크플로의 대상이 아닙니다.
 
