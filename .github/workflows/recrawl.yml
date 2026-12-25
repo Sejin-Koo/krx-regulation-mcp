@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # 제도 해설 수집 입구(web-reader-mcp /api/krx-pages)에 신원을 밝히는 데만 쓴다 — 키를 저장소에 두지 않음
 
 jobs:
   recrawl:
@@ -60,6 +61,12 @@ jobs:
         run: |
           cd scripts
           python3 -u crawl_krx.py
+
+      - name: 제도 해설 4주마다 수집 (직접 접속이 막혔을 때 Nimble)
+        continue-on-error: true # 실패하면 기존 자료를 유지하고 다음 주에 다시 시도한다
+        run: |
+          cd scripts
+          python3 -u collect_nimble.py
 
       - name: KIND 해설서 PDF 크롤링 (투자주의환기종목 등 상장관리업무 세부요건)
         run: |

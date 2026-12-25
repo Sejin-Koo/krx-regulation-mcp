@@ -89,42 +89,48 @@ def classify(url: str) -> dict:
         rule_type = "기타"
     return {"market": market, "rule_type": rule_type}
 
+def make_record(html: str, url: str, source: str):
+    """원본 HTML → (저장할 기록, 건너뛴 사유). 직접 접속(crawl)과 Nimble 수집(collect_nimble.py)이 함께 쓴다."""
+    if any(marker in html for marker in DEAD_MARKERS):
+        return None, "폐지된 페이지, rule.krx.co.kr로 이관됨"
+    body = extract_body(html)
+    if len(body) < 10:
+        return None, "본문 없음/구조 변경 의심"
+    meta = classify(url)
+    return {
+        "source": source,
+        "url": url,
+        "title": extract_title(html),
+        "h1": extract_breadcrumb(html),
+        "market": meta["market"],
+        "rule_type": meta["rule_type"],
+        "body_len": len(body),
+        "body": body,
+    }, ""
+
 def crawl(url_file: str, out_f, source: str):
     with open(url_file, encoding="utf-8") as f:
         urls = [l.strip() for l in f if l.strip()]
     total = len(urls)
-    ok, fail = 0, 0
+    ok, fail, refused = 0, 0, 0
     for i, url in enumerate(urls, 1):
         try:
             r = requests.get(url, headers=HEADERS, timeout=15)
             if r.status_code != 200:
                 fail += 1
                 log(f"[{i}/{total}] FAIL {r.status_code} {url}")
+                refused = refused + 1 if r.status_code == 403 else 0
+                if refused >= 5:  # 사이트가 이 서버의 접속을 거절하는 날 — 나머지를 두드리지 않는다(2026-12-26)
+                    log(f"[{source}] 연속 {refused}번 거절(403) — 직접 수집을 멈춤")
+                    return ok, total - ok
                 continue
+            refused = 0
             r.encoding = r.apparent_encoding or "utf-8"
-            html = r.text
-            if any(marker in html for marker in DEAD_MARKERS):
+            record, why = make_record(r.text, url, source)
+            if not record:
                 fail += 1
-                log(f"[{i}/{total}] SKIP(폐지된 페이지, rule.krx.co.kr로 이관됨) {url}")
+                log(f"[{i}/{total}] SKIP({why}) {url}")
                 continue
-            body = extract_body(html)
-            if len(body) < 10:
-                fail += 1
-                log(f"[{i}/{total}] SKIP(본문 없음/구조 변경 의심) {url}")
-                continue
-            title = extract_title(html)
-            h1 = extract_breadcrumb(html)
-            meta = classify(url)
-            record = {
-                "source": source,
-                "url": url,
-                "title": title,
-                "h1": h1,
-                "market": meta["market"],
-                "rule_type": meta["rule_type"],
-                "body_len": len(body),
-                "body": body,
-            }
             out_f.write(json.dumps(record, ensure_ascii=False) + "\n")
             out_f.flush()  # 취소/타임아웃 시에도 지금까지 쓴 줄은 디스크에 남도록
             ok += 1
