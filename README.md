@@ -176,8 +176,7 @@ krx-regulation-mcp/
 │   └── annex.js                 # 별표 목록 파싱 + PDF Vector DB 사본 조회
 ├── data/
 │   ├── krx_pages.json           # 서버가 읽는 병합본 (해설 + KIND PDF)
-│   ├── krx_pages_final.jsonl    # 해설 페이지 재분류 결과
-│   └── kind_pdf_pages.jsonl     # KIND 해설서 PDF 페이지 추출 결과
+│   └── meta.json                # 출처별 수집일·건수(scripts/merge_data.py가 기록 — 수집이 크게 줄면 기존 자료 유지)
 ├── scripts/
 │   ├── crawl_krx.py             # 해설 페이지 크롤러
 │   ├── crawl_kind_pdf.py        # KIND PDF 크롤러

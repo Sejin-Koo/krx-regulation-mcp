@@ -46,10 +46,13 @@ jobs:
           html = requests.get("http://regulation.krx.co.kr/contents/COM/Sitemap.jsp", headers=headers, timeout=20).text
           rgl = sorted(set(re.findall(r'href="(/contents/RGL/[^"]+\.jsp)"', html)))
           lst = sorted(set(re.findall(r'href="(https?://listing\.krx\.co\.kr/contents/LST/[^"]+\.jsp)"', html)))
-          with open("rgl_urls.txt", "w") as f:
-              f.write("\n".join("http://regulation.krx.co.kr" + u for u in rgl) + "\n")
-          with open("lst_urls.txt", "w") as f:
-              f.write("\n".join(lst) + "\n")
+          # 접속이 막혀 목록이 비면 저장소의 기존 목록을 그대로 쓴다(2026-12-25 — 빈 목록으로 덮어쓰던 결함)
+          if len(rgl) >= 100:
+              with open("rgl_urls.txt", "w") as f:
+                  f.write("\n".join("http://regulation.krx.co.kr" + u for u in rgl) + "\n")
+          if len(lst) >= 30:
+              with open("lst_urls.txt", "w") as f:
+                  f.write("\n".join(lst) + "\n")
           print(f"RGL: {len(rgl)}  LST: {len(lst)}")
           EOF
 
@@ -68,35 +71,15 @@ jobs:
         run: |
           cd scripts
           python3 -u reclassify.py
-          mkdir -p ../data
-          cp krx_pages_final.jsonl ../data/krx_pages_final.jsonl
-          if [ -f kind_pdf_pages.jsonl ]; then
-            cp kind_pdf_pages.jsonl ../data/kind_pdf_pages.jsonl
-          else
-            echo "경고: kind_pdf_pages.jsonl 없음(KIND PDF 단계 시작 전 중단) - 빈 파일로 대체"
-            : > ../data/kind_pdf_pages.jsonl
-          fi
-          python3 -u -c "
-          import json
-          recs = []
-          try:
-              recs += [json.loads(l) for l in open('krx_pages_final.jsonl', encoding='utf-8') if l.strip()]
-          except FileNotFoundError:
-              pass
-          try:
-              recs += [json.loads(l) for l in open('kind_pdf_pages.jsonl', encoding='utf-8') if l.strip()]
-          except FileNotFoundError:
-              pass
-          json.dump(recs, open('../data/krx_pages.json', 'w', encoding='utf-8'), ensure_ascii=False)
-          print('data/krx_pages.json 갱신:', len(recs), '건')
-          "
+          # 출처별로 비교해 크게 줄었으면 기존 자료를 유지한다(scripts/merge_data.py)
+          python3 -u merge_data.py
 
       - name: 변경사항 확인 및 자동 커밋 (변경 있을 때만)
         if: always() # 타임아웃/취소로 크롤링이 중간에 끊겨도, 그때까지 수집·재분류된 데이터는 커밋한다
         run: |
           git config user.name "krx-regulation-bot"
           git config user.email "actions@github.com"
-          git add data/krx_pages.json data/krx_pages_final.jsonl data/kind_pdf_pages.jsonl scripts/rgl_urls.txt scripts/lst_urls.txt
+          git add data/krx_pages.json data/meta.json scripts/rgl_urls.txt scripts/lst_urls.txt
           if git diff --cached --quiet; then
             echo "변경 사항 없음 - 커밋 생략"
           else
