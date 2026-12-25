@@ -143,7 +143,7 @@ Actions 탭 "KRX 규정 재크롤링 및 자동 배포" → "Run workflow"로 �
 
 1. 사이트맵 재수집으로 URL 목록 갱신 — 실패해도 저장소의 기존 URL 목록으로 계속 진행
 2. 해설 페이지 전체 재크롤링 (`crawl_krx.py`)
-3. 제도 해설(`regulation.krx.co.kr`)을 직접 못 받았고 수집일이 25일 이상 지났으면 Nimble로 수집
+3. 제도 해설(`regulation.krx.co.kr`)을 직접 못 받았고 수집일이 23일 이상 지났으면 Nimble로 수집
    (`collect_nimble.py`, 실제로는 4주마다). 키는 이 저장소에 없고, web-reader-mcp의 `/api/krx-pages`를
    GitHub Actions 신원 토큰(`id-token: write`)으로 부른다. `listing.krx.co.kr`은 robots.txt를 확인하지 못해 대상이 아니다
 4. KIND 해설서 PDF 크롤링 (`crawl_kind_pdf.py`)

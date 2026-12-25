@@ -18,7 +18,8 @@ DATA = os.path.join(HERE, "..", "data")
 SITE = "regulation.krx.co.kr"
 ENDPOINT = "https://web-reader-mcp-five.vercel.app/api/krx-pages"
 SITEMAP = "/contents/COM/Sitemap.jsp"
-MIN_AGE, BATCH, ROUNDS = 25, 8, 3
+# 23일: 다음 주까지 미루면 점검 알림 기준(28일)을 넘는 때. 평소에는 28일째(4주)에 걸린다
+MIN_AGE, BATCH, ROUNDS = 23, 8, 3
 
 
 def id_token():
