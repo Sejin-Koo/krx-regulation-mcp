@@ -150,6 +150,11 @@ ok("원본을 못 읽으면 사본으로 대신하고 알린다", () => { assert
 const long = await renderAnnex(null, "규정", ax1, async () => "가".repeat(25000));
 ok("조문 뒤 별표가 길면 전부 보는 방법을 알린다", () => assert.match(long, /25000자 중 20000자까지[\s\S]*article_no="별표10"/));
 const MIX = `[쪽 3 — 글자 인식(구글), 신뢰도 93]\n<별지>\n[별표 9의2] 이론가격\nF = 100 - 금리\n\n[쪽 4 — 글자 인식(구글), 신뢰도 98]\n인식본 대비표\n\n[문서 정보 — 파일 정보(본문 아님)]\n제목: x\n\n[쪽 1]\n세칙 일부를 다음과 같이 개정한다.\n별표 9의2를 별지와 같이 한다.\n\n[쪽 2]\n부 칙\n제1조(시행일) 이 세칙은 2027년 1월 4일부터 시행한다.\n\n[쪽 3]\n[이 쪽에 그림·차트가 있어 보인다 — x]\n[글자 코드가 깨진 쪽 — x]\n\n[쪽 4]\n신·구조문 대비표\n제대로 나온 글은 그대로 두어야 한다 길게`;
+ok("'<별 지>'처럼 띄어 쓴 별지 제목도 찾고, 글로 읽은 별지에는 글자 인식 경고를 붙이지 않는다", () => {
+  const x = parseDraft("[쪽 1]\n일부를 다음과 같이 개정한다.\n별표 9의2를 별지와 같이 한다.\n\n부 칙\n제1조(시행일) 이 세칙은 2027년 1월 4일부터 시행한다.\n\n[쪽 2]\n<별 지>\n[별표 9의2] 이론가격\n[수식: F = 1 − a/b]\n\n[쪽 3]\n신구조문대비표\n현 행");
+  assert.equal(x.sheets["0"].text, "[별표 9의2] 이론가격\n[수식: F = 1 − a/b]"); assert.equal(x.sheets["0"].ocr, false);
+  assert.equal(x.addenda.join("").includes("이론가격"), false);
+});
 ok("글자 인식한 쪽을 제자리에 넣어 별지를 찾고, 부칙에 섞지 않는다", () => {
   const m = parseDraft(MIX);
   assert.deepEqual(m.blocks.length, 1); assert.deepEqual(m.effective, ["2027-01-04"]);
