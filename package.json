@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "dev:test": "node scripts/local_test.js",
-    "test": "node scripts/test_revisions.js"
+    "test": "node scripts/test_revisions.js && node scripts/test_articles.js"
   },
   "keywords": [],
   "author": "",
