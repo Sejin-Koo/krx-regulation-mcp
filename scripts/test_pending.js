@@ -100,9 +100,9 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.endsWith("pdsView.do")) return res(VIEW.replace("SRV", opt.server || "a.pdf"));
   throw new Error(url);
 };
-const go = async (o, target) => {
+const go = async (o, target, today = "2026-12-26") => {
   opt = o; calls = [];
-  const r = await fetchCurrentRule({ name: "코스닥시장 공시규정", market: "코스닥시장", bookid: "800" }, "2026-12-26", "gate");
+  const r = await fetchCurrentRule({ name: "코스닥시장 공시규정", market: "코스닥시장", bookid: "800" }, today, "gate");
   return { r, t: renderProposals(r, parseRule(r.html), target, "코스닥시장 공시규정"), head: renderRevisionBlock(r) };
 };
 let x = await go({ server: "a.pdf" }, { key: "6" });
@@ -120,6 +120,13 @@ ok("의결 뒤에 올라온 예고만 안을 읽고, 시행일·고치는 문장
   assert.deepEqual(x.r.drafts.map((v) => v.id), ["5"]);
   assert.match(x.t, /\[예고 · 확정 전\(의견수렴 중\)\] 2026-12-22/); assert.match(x.t, /안에 적힌 시행일: 2027-01-27/); assert.match(x.t, /수사기관\n에 대한/);
 });
+x = await go({ server: "a.pdf" }, {});
+ok("전문·부칙 조회: 바뀌는 조문이 있으면 '바뀌지 않는다'고 하지 않는다(2026-12-26 답변 시험)", () => { assert.match(x.t, /이 규정에 바뀌는 조문이 있습니다/); assert.doesNotMatch(x.t, /자체는 바뀌지 않는다/); });
+ok("의결일보다 먼저 올라온 예고는 확정된 것으로 표시", () => { assert.match(x.head, /2026-11-30 .*먼저 올라온 예고.*이미 확정된 것으로/); assert.doesNotMatch(x.head, /2026-12-22 .*먼저 올라온/); });
+x = await go({ server: "a.pdf" }, { key: "7" }, "2026-12-30");
+ok("의견수렴 기한이 지난 예고: 이 조문과 무관하면 확인 지시를 붙이지 않는다", () => { assert.match(x.t, /의견수렴 기한 지남 — 이미 의결됐을 수 있음/); assert.doesNotMatch(x.t, /일부개정규정"으로 개정문/); });
+x = await go({ server: "a.pdf" }, {}, "2026-12-30");
+ok("의견수렴 기한이 지난 예고: 확정 여부를 웹에서 찾게 한다", () => assert.match(x.t, /"코스닥시장 공시규정 일부개정규정"으로 개정문/));
 x = await go({ server: "a.pdf" }, { key: "7" });
 ok("바뀌지 않는 조문은 그렇다고 말한다", () => { assert.match(x.t, /제7조의 본문은 이 개정으로 바뀌지 않습니다/); assert.match(x.t, /\[제7조\] 고치는 문장은 이 안에 없습니다/); assert.ok(!calls.some((c) => c.includes("Download"))); });
 x = await go({ server: "a.pdf" }, { key: "8" });

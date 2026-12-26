@@ -1,6 +1,7 @@
 // 최신 판 선택·예고 표시 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML로 fetch를 대신한다.
 import assert from "node:assert/strict";
 import { fetchCurrentRule, RULE_LOOKUP } from "../lib/rule_krx_client.js";
+import { findRuleEntry, fetchRetry } from "../lib/rule_krx_client.js";
 import { noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
 
 const HIST = [
@@ -72,4 +73,14 @@ ok("실제 예고 본문의 연락처·편집기 코드·첨부 안내를 뺀다
   assert.equal(b('□ 주요 내용 o 가격 개선 □ 의견 제출 o (제출기한) 2026.12.16 o (문의/제출처) 051-1/ 이메일 f@krx.co.kr'), "□ 주요 내용 o 가격 개선 / 의견 제출기한 2026.12.16");
   assert.equal(b('ㅇ 상장규정 개정에 따른 정비 * "documentPr": { "di": "" }'), "ㅇ 상장규정 개정에 따른 정비");
 });
+ok("이름이 정확히 같지 않으면 물은 이름을 남긴다(본규정을 물었는데 시행세칙을 준 경우)", () => {
+  assert.equal(findRuleEntry("코스닥시장 상장규정").asked, undefined); assert.equal(findRuleEntry("코스닥시장상장규정").asked, undefined);
+  const e = findRuleEntry("파생상품시장 업무규정"); assert.equal(e.name, "파생상품시장 업무규정 시행세칙"); assert.equal(e.asked, "파생상품시장 업무규정");
+});
+{
+  let c = 0; const keep = globalThis.fetch;
+  globalThis.fetch = async () => ({ status: ++c < 3 ? 403 : 200, arrayBuffer: async () => new ArrayBuffer(0) });
+  const a = (await fetchRetry("u", {}, [1, 1])).status; c = -9; const b = (await fetchRetry("u", {}, [1, 1])).status; globalThis.fetch = keep;
+  ok("포털이 잠시 403을 주면 다시 부르고, 계속이면 그 상태를 돌려준다", () => { assert.equal(a, 200); assert.equal(b, 403); });
+}
 console.log(`\n${n}개 통과`);
