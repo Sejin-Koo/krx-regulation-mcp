@@ -1,7 +1,7 @@
 // 시행 전 개정안 시험 — 예고안 글 읽기, 확정 조문 비교, 첨부 고르기, 조회 흐름(네트워크 없음)
 import assert from "node:assert/strict";
 import { parseRule } from "../lib/articles.js";
-import { annexChange, annexLines, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
+import { annexChange, annexLines, placeOcrPages, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
 import { parseAnnexList, renderAnnex } from "../lib/annex.js";
 import { fetchCurrentRule } from "../lib/rule_krx_client.js";
 import { renderRevisionBlock } from "../lib/revisions.js";
@@ -149,4 +149,13 @@ const fall = await renderAnnex(null, "규정", ax1, async () => { throw new Erro
 ok("원본을 못 읽으면 사본으로 대신하고 알린다", () => { assert.match(fall, /원본을 읽지 못해\(고장\)/); assert.match(fall, /PDF Vector DB/); });
 const long = await renderAnnex(null, "규정", ax1, async () => "가".repeat(25000));
 ok("조문 뒤 별표가 길면 전부 보는 방법을 알린다", () => assert.match(long, /25000자 중 20000자까지[\s\S]*article_no="별표10"/));
+const MIX = `[쪽 3 — 글자 인식(구글), 신뢰도 93]\n<별지>\n[별표 9의2] 이론가격\nF = 100 - 금리\n\n[쪽 4 — 글자 인식(구글), 신뢰도 98]\n인식본 대비표\n\n[문서 정보 — 파일 정보(본문 아님)]\n제목: x\n\n[쪽 1]\n세칙 일부를 다음과 같이 개정한다.\n별표 9의2를 별지와 같이 한다.\n\n[쪽 2]\n부 칙\n제1조(시행일) 이 세칙은 2027년 1월 4일부터 시행한다.\n\n[쪽 3]\n[이 쪽에 그림·차트가 있어 보인다 — x]\n[글자 코드가 깨진 쪽 — x]\n\n[쪽 4]\n신·구조문 대비표\n제대로 나온 글은 그대로 두어야 한다 길게`;
+ok("글자 인식한 쪽을 제자리에 넣어 별지를 찾고, 부칙에 섞지 않는다", () => {
+  const m = parseDraft(MIX);
+  assert.deepEqual(m.blocks.length, 1); assert.deepEqual(m.effective, ["2027-01-04"]);
+  assert.equal(m.sheets[0].ocr, true); assert.match(m.sheets[0].text, /^\[별표 9의2\] 이론가격\nF = 100 - 금리$/);
+  assert.equal(m.addenda.length, 1); assert.doesNotMatch(m.addenda.join(), /별표|깨진|\u0001/);
+  assert.doesNotMatch(placeOcrPages(MIX), /인식본 대비표/);
+});
+ok("인식한 글이 없으면 그대로", () => assert.equal(placeOcrPages("[쪽 1]\n가"), "[쪽 1]\n가"));
 console.log(`${n}개 통과`);
