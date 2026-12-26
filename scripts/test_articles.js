@@ -1,6 +1,6 @@
 // 조문 자르기·관련 부칙 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML을 쓴다.
 import assert from "node:assert/strict";
-import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText } from "../lib/articles.js";
+import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered } from "../lib/articles.js";
 
 const icon = `<img src="../../resources/images/common/icon_print.gif" class="histIcon" alt="조항 인쇄"/>`;
 const jo = (a, t, b) => `<div id="1${a.length}">${icon}<div class="Mjo" id="jo"><a name="${a}" style="x"><strong>${t}</strong></a>${b} <br/></div><br/></div>\n`;
@@ -33,6 +33,14 @@ ok("딸려 온 부칙은 이 규정의 이 조문을 고친 경우만, 시행일
 ok("부칙 표는 행마다 한 줄", () => assert.match(renderAddenda(r, "47", T), /\| 적용기간 \| 시가총액 \|\n\| 2027년 6월 30일까지 \| 300억원 \|/));
 ok("관련 부칙이 없으면 붙이지 않는다", () => assert.equal(renderAddenda(r, "1", T), ""));
 ok("최근 부칙만 조회", () => { const t = recentAddenda(r, T); assert.match(t, /제2342호/); assert.doesNotMatch(t, /제8호/); });
+ok("조 번호 없는 부칙: 조문 제목의 낱말이 있으면 싣고, 가리지 못하면 제목을 알린다", () => {
+  const x = parseRule(html.replace(/제7조\(범위\)<\/strong><\/a>[^<]*/, "제7조(매매거래정지에 관한 경과조치)</strong></a>이 규정 시행 전에 확인된 사유에 따른 매매거래정지에는 종전의 규정을 적용한다. ").replace("제47조의2(특례)", "제47조의2(매매거래정지 및 해제)"));
+  assert.match(renderAddenda(x, "47-2", T), /매매거래정지에는 종전의 규정을 적용한다/);
+  const other = renderAddenda(x, "47", T);
+  assert.doesNotMatch(other.split("앞부분만")[0], /매매거래정지에는/); assert.match(other, /1건 — 앞부분만[^\n]*\n· 부칙 <제2342호, 2025\. 7\. 9\.> 제7조\(매매거래정지에 관한 경과조치\)/);
+  assert.doesNotMatch(other, /앞부분만[\s\S]*시행일/);
+});
+ok("다른 법의 조 번호·자기 조 번호 구분", () => { assert.equal(unnumbered("제4조(정지에 관한 경과조치) 종전의 규정을 적용한다."), true); assert.equal(unnumbered("제5조(적용례) 제47조는 새 법인부터 적용한다."), false); assert.equal(unnumbered("제1조(시행일) 이 규정은 시행한다."), false); });
 ok("구조가 바뀌면 null", () => assert.equal(parseRule("<p>제1조(목적) 본문</p>"), null));
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
 console.log(`\n${n}개 통과`);
