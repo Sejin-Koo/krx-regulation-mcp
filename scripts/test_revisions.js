@@ -1,8 +1,8 @@
 // 최신 판 선택·예고 표시 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML로 fetch를 대신한다.
 import assert from "node:assert/strict";
-import { fetchCurrentRule, RULE_LOOKUP } from "../lib/rule_krx_client.js";
+import { fetchCurrentRule, RULE_LOOKUP, UNAVAILABLE } from "../lib/rule_krx_client.js";
 import { findRuleEntry, fetchRetry } from "../lib/rule_krx_client.js";
-import { ruleNo, noticeDue, noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
+import { effectiveText, pendingRevisions, ruleNo, noticeDue, noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
 
 const HIST = [
   ["900", 61, "2027. 01. 01."], ["800", 60, "2026. 09. 23."], ["700", 59, "2026. 09. 10."],
@@ -69,9 +69,19 @@ ok("한국 날짜", () => assert.equal(todayKst(new Date("2026-12-31T15:00:00Z")
 ok("시장 구분이 없는 규정·증권시장 규정의 예고 짝짓기", () => {
   assert.equal(noticeRelation("회원관리규정 개정 예고", "회원관리규정", ""), "exact"); assert.equal(noticeRelation("회원관리규정 시행세칙 개정 예고", "회원관리규정", ""), "related"); assert.equal(noticeRelation("시장감시규정 개정 예고", "회원관리규정", ""), null);
   const c = "증권시장 청산결제 업무규정 시행세칙"; assert.equal(noticeRelation("증권시장 청산결제 업무규정 시행세칙 개정 예고", c, "증권시장"), "exact"); assert.equal(noticeRelation("증권시장 청산결제 업무규정 개정 예고", c, "증권시장"), "related");
-  assert.equal(noticeRelation("유가증권시장 업무규정 시행세칙 개정 예고", c, "증권시장"), null); assert.equal(findRuleEntry("회원관리규정").asked, undefined); assert.equal(findRuleEntry("증권시장 청산결제 업무규정").asked, "증권시장 청산결제 업무규정");
+  assert.equal(noticeRelation("유가증권시장 업무규정 시행세칙 개정 예고", c, "증권시장"), null); assert.equal(findRuleEntry("회원관리규정").asked, undefined); assert.equal(findRuleEntry("증권시장 청산결제 업무규정").asked, undefined);
 });
 ok("포털이 잘못 적은 규정 번호는 옮기지 않게 한다", () => { assert.match(ruleNo("규정 제(현행)2283호"), /미확인/); for (const n of ["규정 제2510호", "세칙 제2521호", "세칙  제2273호", "지침 제12호", ""]) assert.equal(ruleNo(n), n); });
+ok("의결됐지만 시행일 미정(9999년)인 개정: 현행보다 차수가 높을 때만 알린다", () => {
+  const cur = { cha: 1, effective: "2026-04-27" }, revs = [{ cha: 2, effective: "9999-12-31", kind: "일부개정", no: "규정 제2522호" }, cur];
+  assert.deepEqual(pendingRevisions(revs, "2026-12-27", cur).map((r) => r.cha), [2]); assert.deepEqual(pendingRevisions([{ cha: 10, effective: "9999-01-01" }, { cha: 60, effective: "2026-09-23" }], "2026-12-27", { cha: 60 }), []);
+  assert.equal(effectiveText("9999-12-31"), "시행일 미정"); assert.equal(effectiveText("2027-01-01"), "2027-01-01 시행");
+});
+ok("폐지·비공개 규정은 이유와 대신 볼 곳을 알린다", () => {
+  assert.match(findRuleEntry("유가증권시장 상장심사지침").unavailable, /폐지[\s\S]*별표2의2/); assert.match(findRuleEntry("코스닥시장 상장위원회 운영세칙").unavailable, /비공개/); assert.equal(findRuleEntry("코넥스시장 상장심사지침").unavailable, undefined);
+  for (const k of Object.keys(UNAVAILABLE)) assert.equal(RULE_LOOKUP[k], undefined);
+  assert.equal(noticeRelation("시장감시규정 시행세칙 개정 예고", "시장감시규정", ""), "related"); assert.equal(noticeRelation("KRX금시장 시장감시 및 분쟁조정 규정 개정 예고", "시장감시규정", ""), null);
+});
 ok("매핑표 번호 중복 없음", () => { const ids = Object.values(RULE_LOOKUP).map((v) => v.bookid); assert.equal(new Set(ids).size, ids.length); });
 ok("예고 본문 형식이 바뀌면 빈 글", () => assert.equal(parseNoticeBody("<p>다른 화면</p>"), ""));
 ok("실제 예고 본문의 연락처·편집기 코드·첨부 안내를 뺀다", () => {
