@@ -84,7 +84,7 @@ const page = (id, body, buc, date) => HIST.map(([b, c, dt]) => `<div style="${b 
   `<p>제${HIST.find((h) => h[0] === id)[1]}차 일부개정 (${date})</p><div class="innerbody">${body}${buc}</div>`;
 const BUC0 = `<p class="buchik_title">부칙 &lt;제10호, 2026. 9. 22.&gt;</p><a name="buc1"><strong>제1조(시행일)</strong></a><p>바로 시행한다.</p>`;
 const CUR = page("800", art(6, "1. 90일") + art(7, "그대로"), BUC0, "2026-09-22");
-const NEXT = page("900", art(6, "1. 120일") + art(7, "그대로") + art(8, "새 조문"), `<p class="buchik_title">부칙 &lt;제11호, 2026. 12. 16.&gt;</p><a name="buc1"><strong>제1조(시행일)</strong></a><p>이 규정은 2027년 1월 1일부터 시행한다.</p><a name="buc2"><strong>제2조(경과조치)</strong></a><p>제6조의 일수는 다시 센다.</p><a name="buc3"><strong>제3조(다른 것)</strong></a><p>제7조는 그대로 둔다.</p>` + BUC0, "2026-12-16");
+const NEXT = page("900", art(6, "1. 120일") + art(7, "그대로") + art(8, "새 조문"), `<p class="buchik_title">부칙 &lt;제11호, 2026. 12. 16.&gt;</p><a name="buc1"><strong>제1조(시행일)</strong></a><p>이 규정은 2027년 1월 1일부터 시행한다.</p><a name="buc2"><strong>제2조(경과조치)</strong></a><p>제6조의 일수는 다시 센다.</p><a name="buc3"><strong>제3조(다른 것)</strong></a><p>제7조는 그대로 둔다.</p><a name="buc4"><strong>제4조(매매거래정지에 관한 경과조치)</strong></a><p>시행 전에 확인된 사유에는 종전의 규정을 적용한다.</p>` + BUC0, "2026-12-16");
 const VIEW = `<div>제목 내용 <p>□ 요지 ㅇ 제출기한 : 2026. 12. 29.</p> 첨부 파일</div><li class="filename" onclick="downFile('코스닥시장 공시규정 일부개정규정안.pdf','SRV','BBS')">`;
 let opt = {}, calls = [];
 globalThis.fetch = async (url, init = {}) => {
@@ -111,6 +111,10 @@ ok("의결된 개정: 달라지는 내용·시행일·이 조문의 경과조치
   assert.match(x.t, /현행: 1\. 【90】일\n\s+개정: 1\. 【120】일/);
   assert.match(x.t, /제6조의 일수는 다시 센다/); assert.doesNotMatch(x.t, /제7조는 그대로 둔다/); assert.match(x.t, /고치는 조문 전체: 제6조, 제8조/);
   assert.match(x.t, /① 지금 적용되는 현행 기준의 답/);
+});
+ok("조 번호 없는 새 부칙은 싣고, 뺀 부칙은 제목을 남기며 '관계없다'고 하지 않는다", () => {
+  assert.match(x.t, /제4조\(매매거래정지에 관한 경과조치\)\s*시행 전에 확인된 사유에는 종전의 규정을 적용한다/);
+  assert.match(x.t, /다른 조문 번호만 적힌 부칙 1개 조는 제목만: 제3조\(다른 것\)/); assert.doesNotMatch(x.t, /관계없는/);
 });
 ok("의결 뒤에 올라온 예고만 안을 읽고, 시행일·고치는 문장을 준다", () => {
   assert.deepEqual(x.r.drafts.map((v) => v.id), ["5"]);
