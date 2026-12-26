@@ -148,6 +148,8 @@ ok("별표 원본을 못 읽으면 '내용 미확인'", () => assert.match(shown
 const [ax1] = AX("2026.7.1", "1");
 const orig = await renderAnnex(null, "규정", ax1, async () => sheet(45), true);
 ok("현행 별표 본문은 원본에서", () => { assert.match(orig, /현행 별표 원본 파일/); assert.match(orig, /\n\| 1\) 시가총액 미달 \/ \(규정 제53조\) \| 45일 이상 계속된 날 \|\n/); assert.doesNotMatch(orig, /문서 정보|⚠/); });
+const withBu = await renderAnnex(null, "규정", ax1, async () => sheet(45), true, "── 이 별표의 적용 시기 ──\n시행일");
+ok("별표의 부칙은 본문 앞에 붙는다", () => assert.ok(withBu.indexOf("이 별표의 적용 시기") > 0 && withBu.indexOf("이 별표의 적용 시기") < withBu.indexOf("시가총액 미달")));
 const fetch0 = globalThis.fetch; globalThis.fetch = async () => { throw new Error("닫힘"); };
 const fall = await renderAnnex(null, "규정", ax1, async () => { throw new Error("고장"); }, true); globalThis.fetch = fetch0;
 ok("원본을 못 읽으면 사본으로 대신하고 알린다", () => { assert.match(fall, /원본을 읽지 못해\(고장\)/); assert.match(fall, /PDF Vector DB/); });
