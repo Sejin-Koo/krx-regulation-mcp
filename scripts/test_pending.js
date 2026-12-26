@@ -102,7 +102,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.endsWith("Download.do")) { assert.equal(p.get("_csrf"), "new"); return res(`%PDF-1.7 ${opt.server || ""}${"x".repeat(600)}`); }
   if (url.endsWith("regulationViewPop.do")) return res(p.get("bookid") === "900" && p.get("oldyn") === "N" && !opt.pendingFail ? NEXT : CUR);
   if (url.endsWith("pdsListData.do")) return res(JSON.stringify({ result: [{ BBSID: 5, TITLE: "코스닥시장 공시규정 개정 예고", MAINDT: "2026. 12. 22." }, { BBSID: 4, TITLE: "코스닥시장 공시규정 개정 예고", MAINDT: "2026. 11. 30." }] }));
-  if (url.endsWith("pdsView.do")) return res(VIEW.replace("SRV", opt.server || "a.pdf"));
+  if (url.endsWith("pdsView.do")) return res((opt.noDue ? VIEW.replace(/제출기한 : [\d. ]+/, "") : VIEW).replace("SRV", opt.server || "a.pdf"));
   throw new Error(url);
 };
 const go = async (o, target, today = "2026-12-26") => {
@@ -132,6 +132,8 @@ x = await go({ server: "a.pdf" }, { key: "7" }, "2026-12-30");
 ok("의견수렴 기한이 지난 예고: 이 조문과 무관하면 확인 지시를 붙이지 않는다", () => { assert.match(x.t, /의견수렴 기한 지남 — 이미 의결됐을 수 있음/); assert.doesNotMatch(x.t, /일부개정규정"으로 개정문/); });
 x = await go({ server: "a.pdf" }, {}, "2026-12-30");
 ok("의견수렴 기한이 지난 예고: 확정 여부를 웹에서 찾게 한다", () => assert.match(x.t, /"코스닥시장 공시규정 일부개정규정"으로 개정문/));
+x = await go({ server: "a.pdf", noDue: true }, { key: "6" }); const late = await go({ server: "a.pdf", noDue: true }, { key: "6" }, "2026-12-30");
+ok("의견 제출기한을 못 읽으면 '의견수렴 중'으로 단정하지 않는다", () => { assert.match(x.t, /확정 전\(의견 제출기한 미확인\)/); assert.match(late.t, /기한 미확인\(올라온 지 7일 넘음\) — 이미 의결됐을 수 있음/); });
 x = await go({ server: "a.pdf" }, { key: "7" });
 ok("바뀌지 않는 조문은 그렇다고 말한다", () => { assert.match(x.t, /제7조의 본문은 이 개정으로 바뀌지 않습니다/); assert.match(x.t, /\[제7조\] 고치는 문장은 이 안에 없습니다/); assert.ok(!calls.some((c) => c.includes("Download"))); });
 x = await go({ server: "a.pdf" }, { key: "8" });

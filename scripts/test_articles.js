@@ -1,6 +1,6 @@
 // 조문 자르기·관련 부칙 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML을 쓴다.
 import assert from "node:assert/strict";
-import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered, mentionsAnnex, wholeRevision } from "../lib/articles.js";
+import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered, mentionsAnnex, wholeRevision, titleDate } from "../lib/articles.js";
 
 const icon = `<img src="../../resources/images/common/icon_print.gif" class="histIcon" alt="조항 인쇄"/>`;
 const jo = (a, t, b) => `<div id="1${a.length}">${icon}<div class="Mjo" id="jo"><a name="${a}" style="x"><strong>${t}</strong></a>${b} <br/></div><br/></div>\n`;
@@ -61,5 +61,16 @@ ok("별표의 부칙: 시행일을 따로 정한 단서·적용례와 그 부칙
 });
 ok("개정 전체에 걸리는 조항", () => { assert.equal(wholeRevision("제2조(적용례) 개정규정은 이 세칙 시행일 이후에 규정 제47조에 따라"), true); assert.equal(wholeRevision("제2조(적용례) 제48조의 개정규정은 이 세칙"), false); });
 ok("구조가 바뀌면 null", () => assert.equal(parseRule("<p>제1조(목적) 본문</p>"), null));
+ok("부칙 날짜 표기가 흔들려도 빠뜨리지 않는다(실제 포털 표기)", () => {
+  for (const [t, d] of [["부칙 <제2432호, 2026-04-20>", "2026-04-20"], ["부칙 <제2273호, 2024 .11. 29.>", "2024-11-29"], ["부칙 <제2342호, 2025. 7. 9.>", "2025-07-09"], ["부칙 <제2432호>", null]]) assert.equal(titleDate(t), d, t);
+  const add = (title, name, body) => parseRule(html.replace("</div></body>", `<p class="buchik_title"><a name="9">${title}</a></p>${buc(name, body)}<p class="buchik_title">별표 및 서식</p></div></body>`));
+  for (const title of ["부칙 &lt;제2432호, 2026-04-20&gt;", "부칙 &lt;제2432호, 날짜 표기 깨짐&gt;"]) {
+    const x = add(title, "제3조(적용례)", "제47조의 개정규정은 이 규정 시행일 이후부터 적용한다.");
+    assert.match(recentAddenda(x, T), /제2432호/, title); assert.match(renderAddenda(x, "47", T), /제2432호[\s\S]*제47조의 개정규정은/, title);
+    assert.doesNotMatch(recentAddenda(x, T), /별표 및 서식/);
+  }
+  const old = { addenda: [{ title: "부칙 <제1호, 2010. 1. 1.>", date: "2010-01-01", clauses: ["가"] }, { title: "별표 및 서식", date: null, clauses: ["나"] }] };
+  assert.equal(recentAddenda(old, T), "부칙 <제1호, 2010. 1. 1.>\n가");
+});
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
 console.log(`\n${n}개 통과`);

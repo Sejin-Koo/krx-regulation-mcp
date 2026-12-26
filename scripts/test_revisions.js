@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { fetchCurrentRule, RULE_LOOKUP } from "../lib/rule_krx_client.js";
 import { findRuleEntry, fetchRetry } from "../lib/rule_krx_client.js";
-import { noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
+import { noticeDue, noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
 
 const HIST = [
   ["900", 61, "2027. 01. 01."], ["800", 60, "2026. 09. 23."], ["700", 59, "2026. 09. 10."],
@@ -64,6 +64,7 @@ ok("예고 제목 대조", () => {
   assert.equal(f("증권시장 청산결제 업무규정 개정 예고", "유가증권시장 업무규정", "유가증권시장"), null);
   assert.equal(f("파생상품시장 업무규정  개정 예고", "파생상품시장 업무규정 시행세칙", "파생상품시장"), "related");
 });
+ok("의견 제출기한: 기한·시한 표기", () => { assert.equal(noticeDue("<p>ㅇ 제출시한 : 2026. 9.10 (목)</p>"), "2026.9.10"); assert.equal(noticeDue("<p>(제출기한) 2026.12.16</p>"), "2026.12.16"); assert.equal(noticeDue("<p>사업보고서 법정 제출기한이 도래하여</p>"), ""); });
 ok("한국 날짜", () => assert.equal(todayKst(new Date("2026-12-31T15:00:00Z")), "2027-01-01"));
 ok("매핑표 번호 중복 없음", () => { const ids = Object.values(RULE_LOOKUP).map((v) => v.bookid); assert.equal(new Set(ids).size, ids.length); });
 ok("예고 본문 형식이 바뀌면 빈 글", () => assert.equal(parseNoticeBody("<p>다른 화면</p>"), ""));
