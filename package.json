@@ -1,7 +1,7 @@
 {
   "name": "krx-regulation-mcp",
   "version": "1.0.0",
-  "description": "KRX(한국거래소) 상장규정·공시규정·매매거래제도 해설 데이터를 제공하는 MCP 서버",
+  "description": "KRX(한국거래소) 상장규정·공시규정·업무규정 조문 원문과 별표를 조회하는 MCP 서버",
   "type": "module",
   "main": "index.js",
   "scripts": {
