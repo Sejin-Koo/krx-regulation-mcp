@@ -1,6 +1,6 @@
 // 조문 자르기·관련 부칙 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML을 쓴다.
 import assert from "node:assert/strict";
-import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered } from "../lib/articles.js";
+import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered, mentionsAnnex, wholeRevision } from "../lib/articles.js";
 
 const icon = `<img src="../../resources/images/common/icon_print.gif" class="histIcon" alt="조항 인쇄"/>`;
 const jo = (a, t, b) => `<div id="1${a.length}">${icon}<div class="Mjo" id="jo"><a name="${a}" style="x"><strong>${t}</strong></a>${b} <br/></div><br/></div>\n`;
@@ -42,6 +42,24 @@ ok("조 번호 없는 부칙: 조문 제목의 낱말이 있으면 싣고, 가�
 });
 ok("시행일뿐인 부칙은 싣지 않고, 다른 말이 붙으면 싣는다", () => { assert.equal(unnumbered("이 규정은 2026년 9월 23일부터 시행한다."), false); assert.equal(unnumbered("이 세칙은 2026년 10월 2일부터 시행한다."), false); assert.equal(unnumbered("이 규정은 2026년 9월 23일부터 시행한다. 다만, 이미 정지된 종목은 종전에 따른다."), true); });
 ok("다른 법의 조 번호·자기 조 번호 구분", () => { assert.equal(unnumbered("제4조(정지에 관한 경과조치) 종전의 규정을 적용한다."), true); assert.equal(unnumbered("제5조(적용례) 제47조는 새 법인부터 적용한다."), false); assert.equal(unnumbered("제1조(시행일) 이 규정은 시행한다."), false); });
+ok("별표 번호 읽기(실제 부칙 표기)", () => {
+  const f = (t) => ["1", "2", "2의2", "5", "5의3", "6", "7", "8", "9", "10", "12", "13", "24"].filter((k) => mentionsAnnex(t, `별표${k}`));
+  assert.deepEqual(f("다만, 제51조 및 별표 7, 별표 10의 개정규정은 2026년 7월 1일부터 시행하고, 별표 12, 별표 13의 개정규정은 2026년 7월 23일부터 시행한다."), ["7", "10", "12", "13"]);
+  assert.deepEqual(f("제12조의15제2항제4호, 별표 5제1항 및 제2항, 별표 5의3제5항의 개정규정은"), ["5", "5의3"]);
+  assert.deepEqual(f("별표 6부터 별표 10까지, 업무서식 17부터 18까지와 20부터 22까지를 각각 삭제한다."), ["6", "7", "8", "9", "10"]);
+  assert.deepEqual(f("별표 제2의2의 개정규정은"), ["2의2"]); assert.deepEqual(f("별표 2의\n개정규정은 2027년 3월 1일부터"), ["2"]);
+  assert.deepEqual(f("별표 1, 2 및 별표 24를 고친다. 별표 2의 2026년 값"), ["1", "2", "24"]); assert.deepEqual(f("별표 1, 2026. 9. 1."), ["1"]); assert.deepEqual(f("별지 제10호 서식"), []);
+});
+ok("별표의 부칙: 시행일을 따로 정한 단서·적용례와 그 부칙의 시행일을 함께, 다른 별표 것은 뺀다", () => {
+  const x = parseRule(html.replace("</div></body>", `<p class="buchik_title"><a name="3">부칙 &lt;제2345호, 2025. 7. 9.&gt;</a></p>${buc("제1조(시행일)", "이 세칙은 2025년 7월 10일부터 시행한다. 다만, 별표 10 제1호1)의 개정규정은 2027년 1월 1일부터 시행한다.")}
+<p class="buchik_title"><a name="2">부칙 &lt;제2478호, 2026. 7. 31.&gt;</a></p>${buc("제1조(시행일)", "이 세칙은 2026년 8월 3일부터 시행한다.")}${buc("제2조(적용례)", "별표 6 제3호의2의 개정규정은 이 세칙 시행일 이후 신청하는 법인부터 적용한다.")}
+<p class="buchik_title"><a name="1">부칙 &lt;제2486호, 2026. 8. 27.&gt;</a></p>${buc("제2조(적용례)", "개정규정은 이 세칙 시행일 이후에 규정 제59조에 따라 지정되는 법인부터 적용한다.")}</div></body>`));
+  const t = renderAddenda(x, "별표10", T); assert.match(t, /이 별표의 적용 시기/); assert.match(t, /별표 10 제1호1\)의 개정규정은 2027년 1월 1일/); assert.doesNotMatch(t, /별표 6/);
+  const six = renderAddenda(x, "별표6", T); assert.ok(six.indexOf("2026년 8월 3일부터") > 0 && six.indexOf("2026년 8월 3일부터") < six.indexOf("별표 6 제3호의2")); assert.doesNotMatch(six, /별표 10/);
+  for (const k of ["별표10", "별표3", "47"]) assert.match(renderAddenda(x, k, T), /번호로 밝히지 않아[\s\S]*제2486호/, k);
+  assert.doesNotMatch(renderAddenda(x, "47", T), /이 별표/);
+});
+ok("개정 전체에 걸리는 조항", () => { assert.equal(wholeRevision("제2조(적용례) 개정규정은 이 세칙 시행일 이후에 규정 제47조에 따라"), true); assert.equal(wholeRevision("제2조(적용례) 제48조의 개정규정은 이 세칙"), false); });
 ok("구조가 바뀌면 null", () => assert.equal(parseRule("<p>제1조(목적) 본문</p>"), null));
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
 console.log(`\n${n}개 통과`);
