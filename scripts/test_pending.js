@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { parseRule } from "../lib/articles.js";
 import { annexChange, annexLines, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
-import { parseAnnexList } from "../lib/annex.js";
+import { parseAnnexList, renderAnnex } from "../lib/annex.js";
 import { fetchCurrentRule } from "../lib/rule_krx_client.js";
 import { renderRevisionBlock } from "../lib/revisions.js";
 
@@ -141,4 +141,12 @@ ok("같은 별표는 후보가 아니고, 파일이 바뀌면 후보", () => {
 const shown = (annexText) => renderProposals({ today: "2026-12-26", annexes: AX("2026.3.16", "1"), drafts: [], notices: [], pending: [], decided: [{ rev: { cha: 61, effective: "2027-01-01", no: "" }, rule: parseRule(NEXT), header: null, annexes: AX("2026.3.16, 2027.1.1", "2"), annexText }] }, parseRule(CUR), { annex: "별표10" }, "코스닥시장 상장규정 시행세칙");
 ok("의결된 별표 개정: 달라지는 칸을 보여 준다", () => { const t = shown({ 별표10: { before: sheet(10), after: sheet(45) } }); assert.match(t, /\[별표10\] 바뀝니다/); assert.match(t, /【10】일[\s\S]*【45】일/); assert.doesNotMatch(t, /미확인/); });
 ok("별표 원본을 못 읽으면 '내용 미확인'", () => assert.match(shown({ 별표10: { error: "시간 초과" } }), /별표 원본을 읽지 못했습니다\(시간 초과\)[\s\S]*내용 미확인/));
+const [ax1] = AX("2026.7.1", "1");
+const orig = await renderAnnex(null, "규정", ax1, async () => sheet(45), true);
+ok("현행 별표 본문은 원본에서", () => { assert.match(orig, /현행 별표 원본 파일/); assert.match(orig, /\n\| 1\) 시가총액 미달 \/ \(규정 제53조\) \| 45일 이상 계속된 날 \|\n/); assert.doesNotMatch(orig, /문서 정보|⚠/); });
+const fetch0 = globalThis.fetch; globalThis.fetch = async () => { throw new Error("닫힘"); };
+const fall = await renderAnnex(null, "규정", ax1, async () => { throw new Error("고장"); }, true); globalThis.fetch = fetch0;
+ok("원본을 못 읽으면 사본으로 대신하고 알린다", () => { assert.match(fall, /원본을 읽지 못해\(고장\)/); assert.match(fall, /PDF Vector DB/); });
+const long = await renderAnnex(null, "규정", ax1, async () => "가".repeat(25000));
+ok("조문 뒤 별표가 길면 전부 보는 방법을 알린다", () => assert.match(long, /25000자 중 20000자까지[\s\S]*article_no="별표10"/));
 console.log(`${n}개 통과`);
