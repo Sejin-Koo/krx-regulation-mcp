@@ -1,20 +1,24 @@
 # KRX Regulation MCP Server
 
-KRX(한국거래소) 상장규정·공시규정·업무규정·상장적격성 실질심사지침의 **조문 원문과 별표**,
-그리고 KRX가 공식 게시한 **제도 해설·상장요건표**를 검색·조회하는 MCP 서버입니다.
+KRX(한국거래소) 상장규정·공시규정·업무규정·상장적격성 실질심사지침의 **조문 원문과 별표**를
+조회하는 MCP 서버입니다.
 
-데이터는 성격이 다른 두 층으로 나뉩니다.
+> 제도 해설·상장요건표는 2026-12-26부터 수집·검색하지 않습니다(사용자 결정). 거래소가 수집을 막은 날 낡거나 빈 자료로
+> 답하는 문제가 있었고, 탭으로 나뉜 쪽은 내용이 수집되지 않았습니다. 해설은 질문할 때 웹 읽기 서버(`fetch_page`)로
+> `https://regulation.krx.co.kr/contents/COM/Sitemap.jsp` 목차에서 쪽을 골라 바로 읽고, 공시·상장 해설서는
+> PDF 저장소(`krx_listing_disclosure`)에서 찾습니다. 옛 수집 코드·자료는 git 이력(`88a4df2` 이전)에 있습니다.
+
+데이터 출처는 다음과 같습니다.
 
 | 층 | 출처 | 방식 | 최신성 |
 |---|---|---|---|
 | 조문 원문 | `rule.krx.co.kr` (KRX 법무포털) | 호출할 때마다 실시간 조회 | 항상 최신 개정본 |
 | 별표 목록·개정일 | 같은 조문 응답 HTML | 조문과 함께 실시간 파싱(추가 요청 없음) | 항상 최신 |
 | 별표 본문 | PDF Vector DB MCP 서버의 `krx_listing_disclosure` 컬렉션 | 호출 시 서버 간 조회 | 저장본 기준(개정일 불일치는 경고) |
-| 해설·요건표 | `regulation.krx.co.kr`, `listing.krx.co.kr`, KIND 해설서 PDF | 자동 수집한 정적 데이터(`data/krx_pages.json`) — KIND 주 1회, 제도 해설 4주마다(직접 접속이 막힌 동안) | 응답의 `해설 수집일`로 확인 |
 
 ## 데이터 획득 방식 — 공식 API가 아니라 스크래핑
 
-KRX는 규정 조문·해설에 대한 공식 Open API를 제공하지 않습니다. 이 서버는 두 층 모두
+KRX는 규정 조문에 대한 공식 Open API를 제공하지 않습니다. 이 서버는
 사이트가 브라우저에 내려주는 내용을 직접 가져옵니다. 발급받을 인증키가 없는 대신,
 **원본 사이트가 개편되면 사전 공지 없이 동작이 깨질 수 있습니다.**
 
@@ -32,29 +36,11 @@ KRX는 규정 조문·해설에 대한 공식 Open API를 제공하지 않습니
 특정 조문 추출 시에는 개정 부칙 블록 안의 "제N조(다른 규정의 개정)" 같은 인용을 본문으로
 오인하지 않도록 걸러내고, 삭제된 조문은 "(삭제)" 상태를 그대로 보여줍니다.
 
-### 해설·요건표 (`scripts/`)
+## 제공 도구 (1개)
 
-| 소스 | 수집 스크립트 | 건수(2026-09-28 기준) |
-|---|---|---:|
-| regulation.krx.co.kr 제도해설 | `crawl_krx.py` (URL 목록: `rgl_urls.txt`) | 188 |
-| listing.krx.co.kr 상장요건표 | `crawl_krx.py` (URL 목록: `lst_urls.txt`) | 60 |
-| KIND 「코스닥시장 공시·상장관리 해설」 PDF | `crawl_kind_pdf.py` (소스 목록: `kind_pdf_sources.txt`) | 406 (페이지 단위) |
-| 합계 | `reclassify.py`로 시장·분류 태깅 후 병합 | 654 |
-
-해설 페이지에 없는 상장관리업무 세부 지정요건(투자주의환기종목 정기지정 통계모형 변수·가중치,
-관리종목·실질심사 세부 기준표 등)은 KIND 해설서 PDF에서 페이지 단위로 추출해 보완합니다.
-건수는 주간 재크롤링 결과에 따라 달라지며, 실제 값은 `scripts/local_test.js` 실행 시 첫 줄에
-출력됩니다.
-
-## 제공 도구 (3개)
-
-| 도구 | 기능 | 데이터 층 |
-|---|---|---|
-| `search_krx_regulation` | keyword·market·category로 해설·요건표 검색. 띄어쓰기 차이를 무시하고 매칭 | 해설(정적) |
-| `get_krx_regulation_page` | `url` 또는 `page_name`으로 해설 페이지 전체 본문 조회 | 해설(정적) |
-| `get_krx_rule_fulltext` | `rule_name`(+선택 `article_no`)으로 조문 원문 실시간 조회. 응답 앞에 "제N차 일부개정 YYYY.MM.DD" 개정이력 포함. 조문이 인용한 별표를 뒤에 붙이고, `article_no`에 "별표10"을 넣으면 그 별표를 조회 | 조문(실시간) + 별표 |
-
-`market` 값: `유가증권시장` / `코스닥시장` / `코넥스시장` / `공통`
+| 도구 | 기능 |
+|---|---|
+| `get_krx_rule_fulltext` | `rule_name`(+선택 `article_no`)으로 조문 원문 실시간 조회. 전문 조회 때 맨 앞에 "제N차 일부개정 YYYY.MM.DD". 조문이 인용한 별표를 뒤에 붙이고, `article_no`에 "별표10"을 넣으면 그 별표를 조회 |
 
 ## 알려진 제약
 
@@ -62,7 +48,7 @@ KRX는 규정 조문·해설에 대한 공식 Open API를 제공하지 않습니
   받지 않습니다. KRX 목록의 개정일과 저장본의 개정일 표기가 다르면 응답에 경고를 붙이며,
   이때 KRX 목록(실시간)이 현행 기준입니다. 저장본에 없는 별표는 본문 없이 목록 정보만 나갑니다.
 - **별지·서식(신청서 양식)은 목록만 제공합니다.**
-- **`RULE_LOOKUP`에 없는 규정은 조문 원문 미지원.** 이 경우 관련 해설 페이지를 대신 안내합니다.
+- **`RULE_LOOKUP`에 없는 규정은 조문 원문 미지원.** 이 경우 거래소 해설 목차 주소를 안내합니다.
 - **규정 제·개정예고(미시행 초안)는 조회 불가.** 별도 게시판 시스템이라 이 서버의 범위 밖입니다.
 - **`law.krx.co.kr`은 공식 폐지되어 사용하지 않습니다.** 조문 원문의 유효한 출처는
   `rule.krx.co.kr`뿐입니다.
@@ -136,27 +122,11 @@ curl -X POST "https://krx-regulation-mcp.vercel.app/api/mcp?k=<발급키>" \
 
 claude.ai에서는 설정 > 커넥터에 게이트키가 포함된 위 주소를 커스텀 MCP 서버로 등록해 사용합니다.
 
-## 데이터 갱신 자동화 (GitHub Actions)
-
-`.github/workflows/recrawl.yml`이 **매주 월요일 02:00 KST**(일요일 17:00 UTC)에 자동 실행됩니다.
-Actions 탭 "KRX 규정 재크롤링 및 자동 배포" → "Run workflow"로 수동 실행도 가능합니다.
-
-1. 사이트맵 재수집으로 URL 목록 갱신 — 실패해도 저장소의 기존 URL 목록으로 계속 진행
-2. 해설 페이지 전체 재크롤링 (`crawl_krx.py`)
-3. 제도 해설(`regulation.krx.co.kr`)을 직접 못 받았고 수집일이 23일 이상 지났으면 Nimble로 수집
-   (`collect_nimble.py`, 실제로는 4주마다). 키는 이 저장소에 없고, web-reader-mcp의 `/api/krx-pages`를
-   GitHub Actions 신원 토큰(`id-token: write`)으로 부른다. `listing.krx.co.kr`은 robots.txt를 확인하지 못해 대상이 아니다
-4. KIND 해설서 PDF 크롤링 (`crawl_kind_pdf.py`)
-5. 재분류 후 `data/krx_pages.json` 생성 — 앞 단계가 중간에 끊겨도 수집된 만큼으로 진행
-6. 변경이 있을 때만 자동 커밋·푸시 → Vercel이 push를 감지해 자동 재배포
-
-조문 원문 층은 매 호출 실시간 조회이므로 이 워크플로의 대상이 아닙니다.
-
 ## 배포
 
 GitHub `main` 브랜치에 push하면 Vercel이 자동 재배포합니다. 로컬 PC 상태와 무관하게
-GitHub·Vercel 클라우드에서 동작합니다. `vercel.json`은 서버리스 함수에 `data/**`를
-포함시키고 최대 실행시간을 30초로 설정합니다.
+GitHub·Vercel 클라우드에서 동작합니다. `vercel.json`은 최대 실행시간을
+30초로 설정합니다.
 
 ## 로컬 테스트
 
@@ -165,8 +135,8 @@ npm install
 npm run dev:test
 ```
 
-인메모리 트랜스포트로 클라이언트-서버 통신을 시뮬레이션해 데이터 건수, `tools/list`,
-`search_krx_regulation`, `get_krx_rule_fulltext`(실제 rule.krx.co.kr 호출) 동작을 확인합니다.
+인메모리 트랜스포트로 클라이언트-서버 통신을 시뮬레이션해 `tools/list`와
+`get_krx_rule_fulltext`(실제 rule.krx.co.kr 호출) 동작을 확인합니다.
 
 ## 프로젝트 구조
 
@@ -174,20 +144,10 @@ npm run dev:test
 krx-regulation-mcp/
 ├── api/mcp.js                   # Vercel 서버리스 엔드포인트 (접근 게이트 포함)
 ├── lib/
-│   ├── server.js                # MCP 서버 본체 (도구 3개)
+│   ├── server.js                # MCP 서버 본체 (도구 1개)
 │   ├── rule_krx_client.js       # rule.krx.co.kr 실시간 조문 조회 + RULE_LOOKUP 매핑표
 │   └── annex.js                 # 별표 목록 파싱 + PDF Vector DB 사본 조회
-├── data/
-│   ├── krx_pages.json           # 서버가 읽는 병합본 (해설 + KIND PDF)
-│   └── meta.json                # 출처별 수집일·건수(scripts/merge_data.py가 기록 — 수집이 크게 줄면 기존 자료 유지)
-├── scripts/
-│   ├── crawl_krx.py             # 해설 페이지 크롤러
-│   ├── crawl_kind_pdf.py        # KIND PDF 크롤러
-│   ├── reclassify.py            # 시장·분류 태깅
-│   ├── check_dead_urls.py       # 해설 URL 생존 점검 (법무포털 이관·폐지 판별)
-│   ├── rgl_urls.txt / lst_urls.txt / kind_pdf_sources.txt   # 수집 대상 목록
-│   └── local_test.js            # 로컬 검증 스크립트
-├── .github/workflows/recrawl.yml
+├── scripts/local_test.js        # 로컬 검증 스크립트
 ├── vercel.json
 └── package.json
 ```
