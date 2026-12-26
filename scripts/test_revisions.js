@@ -73,9 +73,12 @@ ok("실제 예고 본문의 연락처·편집기 코드·첨부 안내를 뺀다
   assert.equal(b('□ 주요 내용 o 가격 개선 □ 의견 제출 o (제출기한) 2026.12.16 o (문의/제출처) 051-1/ 이메일 f@krx.co.kr'), "□ 주요 내용 o 가격 개선 / 의견 제출기한 2026.12.16");
   assert.equal(b('ㅇ 상장규정 개정에 따른 정비 * "documentPr": { "di": "" }'), "ㅇ 상장규정 개정에 따른 정비");
 });
-ok("이름이 정확히 같지 않으면 물은 이름을 남긴다(본규정을 물었는데 시행세칙을 준 경우)", () => {
+ok("이름이 정확히 같지 않으면 물은 이름을 남긴다", () => {
   assert.equal(findRuleEntry("코스닥시장 상장규정").asked, undefined); assert.equal(findRuleEntry("코스닥시장상장규정").asked, undefined);
-  const e = findRuleEntry("파생상품시장 업무규정"); assert.equal(e.name, "파생상품시장 업무규정 시행세칙"); assert.equal(e.asked, "파생상품시장 업무규정");
+  const e = findRuleEntry("코넥스시장 상장심사"); assert.equal(e.name, "코넥스시장 상장심사지침"); assert.equal(e.asked, "코넥스시장 상장심사");
+  // 본규정과 시행세칙이 모두 등록된 경우 각각 제 이름으로 열린다(2.6.1 등록)
+  const d = findRuleEntry("파생상품시장 업무규정"), d2 = findRuleEntry("파생상품시장 업무규정 시행세칙");
+  assert.equal(d.name, "파생상품시장 업무규정"); assert.equal(d.asked, undefined); assert.notEqual(d.bookid, d2.bookid);
 });
 {
   let c = 0; const keep = globalThis.fetch;

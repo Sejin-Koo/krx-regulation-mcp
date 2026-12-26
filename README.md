@@ -95,12 +95,15 @@ KRX는 규정 조문에 대한 공식 Open API를 제공하지 않습니다. 이
 
 ## 새 규정 추가 (수작업)
 
-1. 브라우저로 `rule.krx.co.kr` 접속 → KRX규정 메뉴 → 추가할 규정 클릭
-2. F12 개발자도구 Network 탭에서 `regulationViewPop.do` 요청의 `bookid` 파라미터 확인
+1. 브라우저(클라우드 브라우저는 포털이 403으로 거절)로 `rule.krx.co.kr`를 열고, 추가할 규정을 인용하는 등록 규정의 본문에서
+   `<a class="lawlk" href="javascript:onclick=link('<bookid>','bon1')">규정명</a>` 링크를 찾습니다. 시행세칙 제1조에는 본규정이 걸려 있습니다.
+   첫 화면 '최근개정 규정'의 `goView('<bookid>')`에도 있습니다.
+2. 둘 다 없으면 KRX규정 메뉴에서 규정을 클릭하고 F12 개발자도구 Network 탭의 `regulationViewPop.do` 요청에서 `bookid` 확인.
+   찾은 번호는 한 번 열어 연혁의 규정명이 맞는지 봅니다.
 3. `lib/rule_krx_client.js`의 `RULE_LOOKUP`에 `"규정명": { bookid: "…", market: "…" }` 추가
 4. `main`에 push → Vercel 자동 재배포
 
-사이트의 검색·트리 API가 자동화되지 않으므로 이 단계는 사람이 직접 해야 합니다.
+사이트의 검색·트리 API는 자동화되지 않습니다.
 
 ## 접근 게이트
 
