@@ -47,7 +47,7 @@ let x = await run("600");
 ok("옛 번호로 열어도 현행 판을 다시 연다", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["600", "800"]); assert.match(x.r.html, /본문 800/); });
 ok("시행 전 개정을 알리고 9999년 항목은 뺀다", () => { assert.deepEqual(x.r.pending.map((p) => p.cha), [61]); assert.match(x.text, /제61차.*2027-01-01 시행/); assert.doesNotMatch(x.text, /9999/); });
 ok("최근 1년 개정만 센다", () => assert.match(x.text, /앞 개정 2건: 제59차 2026-09-10, 제57차 2026-07-02/));
-ok("개정일 뒤 예고만, 이 규정 것만", () => { assert.deepEqual(x.r.notices.map((v) => v.id + v.relation), ["1related", "2exact"]); assert.match(x.text, /용어 정비 \/ 의견 제출기한 2026\. 12\. 29\.\(화\)/); assert.doesNotMatch(x.text, /krx\.co\.kr/); });
+ok("개정일 뒤 예고만, 이 규정 것만", () => { assert.deepEqual(x.r.notices.map((v) => v.id + v.relation), ["1related", "2exact"]); assert.match(x.text, /용어 정비 \/ 의견 제출기한 2026\.12\.29/); assert.doesNotMatch(x.text, /krx\.co\.kr/); });
 x = await run("800"); ok("현행 번호면 한 번만 연다", () => assert.deepEqual(opened, ["800"]));
 x = await run("900"); ok("시행 전 번호로 열려도 현행", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["900"]); });
 x = await run("600", "2027-01-01"); ok("시행일이 되면 새 판으로 바뀐다(본문이 아직 옛 판이면 경고)", () => { assert.equal(x.r.current.cha, 61); assert.equal(x.r.pending.length, 0); assert.match(x.text, /⚠ 연혁상 현행은 제61차인데 받은 본문은 제60차/); });
@@ -65,4 +65,10 @@ ok("예고 제목 대조", () => {
 ok("한국 날짜", () => assert.equal(todayKst(new Date("2026-12-31T15:00:00Z")), "2027-01-01"));
 ok("매핑표 번호 중복 없음", () => { const ids = Object.values(RULE_LOOKUP).map((v) => v.bookid); assert.equal(new Set(ids).size, ids.length); });
 ok("예고 본문 형식이 바뀌면 빈 글", () => assert.equal(parseNoticeBody("<p>다른 화면</p>"), ""));
+ok("실제 예고 본문의 연락처·편집기 코드·첨부 안내를 뺀다", () => {
+  const b = (x) => parseNoticeBody(`<p>제목 가 작성자 나 내용 ${x} 첨부 파일 안.pdf</p>`);
+  assert.equal(b("□ 주요 내용 ㅇ 용어 정비 ※ 자세한 내용은 첨부파일을 참조 □ 의견제출 관련 사항 ㅇ 제출기한 : 2026. 12. 29.(화) ㅇ 문의 : 02-1/ a@krx.co.kr"), "□ 주요 내용 ㅇ 용어 정비 / 의견 제출기한 2026.12.29");
+  assert.equal(b('□ 주요 내용 o 가격 개선 □ 의견 제출 o (제출기한) 2026.12.16 o (문의/제출처) 051-1/ 이메일 f@krx.co.kr'), "□ 주요 내용 o 가격 개선 / 의견 제출기한 2026.12.16");
+  assert.equal(b('ㅇ 상장규정 개정에 따른 정비 * "documentPr": { "di": "" }'), "ㅇ 상장규정 개정에 따른 정비");
+});
 console.log(`\n${n}개 통과`);
