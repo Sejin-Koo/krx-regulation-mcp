@@ -55,6 +55,10 @@ ok("조문별 문장", () => {
 ok("시행일과 부칙 조항", () => { assert.deepEqual(d.effective, ["2027-01-27"]); assert.equal(d.addenda.length, 3); });
 ok("개정문이 없는 글(스캔 등)은 null", () => assert.equal(parseDraft("[쪽 1]\n[글자 없는 쪽 — 스캔 그림]\nㅇ"), null));
 
+ok("글자 인식 글: 곧은 따옴표, 부칙 뒤 쪽번호·대비표 머리", () => {
+  const o = parseDraft(`[쪽 3 — 글자 인식(구글), 신뢰도 98]\n공시규정 일부를 다음과 같이 개정한다.\n제7조제1항 중 "가"를 "나"로 한다.\n제9조 중 “다"를 "라”로 한다.\n부 칙\n이 규정은 2027년 1월 27일부터 시행한다. 다만, 제48조는 2027년 3월 1일부터 시행한다.\n5-\n현\n행\n제7조`);
+  assert.equal(o.ocr, true); assert.deepEqual(draftKeys(o), ["제7조", "제9조"]); assert.deepEqual(o.effective, ["2027-01-27", "2027-03-01"]); assert.match(o.addenda[0], /시행한다\.$/);
+});
 ok("바뀐 글자 표시는 지우면 원문과 같다", () => {
   const a = "관리종목으로 지정된 후 90일 이내에 45일 이상", b = "관리종목으로 지정된 후 120일 동안 10일 이상";
   const [x, y] = markWords(a, b);
@@ -112,7 +116,7 @@ ok("의결 뒤에 올라온 예고만 안을 읽고, 시행일·고치는 문장
   assert.match(x.t, /\[예고 · 확정 전\(의견수렴 중\)\] 2026-12-22/); assert.match(x.t, /안에 적힌 시행일: 2027-01-27/); assert.match(x.t, /수사기관\n에 대한/);
 });
 x = await go({ server: "a.pdf" }, { key: "7" });
-ok("바뀌지 않는 조문은 그렇다고 말한다", () => { assert.match(x.t, /제7조의 본문은 이 개정으로 바뀌지 않습니다/); assert.match(x.t, /제7조를 고치는 문장은 이 안에 없습니다/); assert.ok(!calls.some((c) => c.includes("Download"))); });
+ok("바뀌지 않는 조문은 그렇다고 말한다", () => { assert.match(x.t, /제7조의 본문은 이 개정으로 바뀌지 않습니다/); assert.match(x.t, /\[제7조\] 고치는 문장은 이 안에 없습니다/); assert.ok(!calls.some((c) => c.includes("Download"))); });
 x = await go({ server: "a.pdf" }, { key: "8" });
 ok("새로 생기는 조문", () => assert.match(x.t, /제8조는 이 개정으로 새로 생깁니다:\n제8조\(제목\)/));
 x = await go({ server: "b.pdf", convertFail: true, pendingFail: true }, { key: "6" });
