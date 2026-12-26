@@ -1,0 +1,68 @@
+// 최신 판 선택·예고 표시 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML로 fetch를 대신한다.
+import assert from "node:assert/strict";
+import { fetchCurrentRule, RULE_LOOKUP } from "../lib/rule_krx_client.js";
+import { noticeRelation, parseNoticeBody, renderRevisionBlock, todayKst } from "../lib/revisions.js";
+
+const HIST = [
+  ["900", 61, "2027. 01. 01."], ["800", 60, "2026. 09. 23."], ["700", 59, "2026. 09. 10."],
+  ["600", 57, "2026. 07. 02."], ["500", 50, "2024. 01. 02."], ["400", 10, "9999. 01. 01."],
+];
+const page = (shownId, hist = HIST) => {
+  const s = hist.find((h) => h[0] === shownId);
+  return hist.map(([id, cha, d]) =>
+    `<div style="border:1px dotted #CCC;padding:3px;cursor:pointer;${id === shownId ? "background-color:#efefef;" : ""}" onclick=" goRegulationView('${id}','N', '제${cha}차')">\r\n\t\r\n<div style="color:black;"><b style="font-size:14px;">코스닥시장 상장규정</b></div>\r\n<div style="color:rgba(139, 184, 243, 1);font-size:13px;">제${cha}차 일부개정 ${d} 규정  제25${cha}호</div>\r\n</div>`
+  ).join("\n") + `<p>[일부개정 2026. 9. 23 규정 제2510호 &lt;시행일 : 2026. 9. 23&gt;] 제${s ? s[1] : 0}차 일부개정 (2026-09-22)</p><p>제1조(목적) 본문 ${shownId}</p>`;
+};
+const ROWS = [
+  { BBSID: 1, TITLE: "코스닥시장 상장규정 시행세칙 개정 예고", MAINDT: "2026. 12. 21." },
+  { BBSID: 2, TITLE: "코스닥시장 상장규정 및 같은 규정 시행세칙 개정 예고", MAINDT: "2026. 11. 30." },
+  { BBSID: 3, TITLE: "유가증권시장 상장규정 개정 예고", MAINDT: "2026. 11. 30." },
+  { BBSID: 4, TITLE: "코스닥시장 상장규정 개정 예고", MAINDT: "2026. 9. 4." },
+];
+const NOTICE = `<div>제목 코스닥 내용 <p>□ 개정 주요내용 ㅇ 용어 정비 □ 의견제출 관련 사항 ㅇ 제출기한 : 2026. 12. 29.(화) ㅇ 문의 : 02-0000-0000/ a@krx.co.kr</p> 첨부 파일 안.pdf</div>`;
+let opened, opts;
+globalThis.fetch = async (url, init = {}) => {
+  const res = (body, status = 200) => ({ ok: status < 400, status, url, text: async () => body, headers: { getSetCookie: () => ["JSESSIONID=x; Path=/"] } });
+  if (init.method !== "POST") return res(`<meta name="_csrf" content="tok">`);
+  const p = new URLSearchParams(init.body);
+  assert.equal(p.get("_csrf"), "tok");
+  if (url.endsWith("regulationViewPop.do")) {
+    const id = p.get("bookid"); opened.push(id);
+    if (opts.noHistory) return res("<p>제1조(목적) 본문</p>");
+    if (opts.stuck) return res(page("600"));
+    return res(page(id === "900" ? "800" : id)); // 시행 전 판을 열면 포털이 현행을 보여 준다
+  }
+  if (url.endsWith("pdsListData.do")) return opts.noList ? res("err", 500) : res(JSON.stringify({ total: 4, result: ROWS }));
+  if (url.endsWith("pdsView.do")) return res(NOTICE);
+  throw new Error("예상 밖 주소 " + url);
+};
+const run = async (bookid, today = "2026-12-26", o = {}) => {
+  opened = []; opts = o;
+  const r = await fetchCurrentRule({ name: "코스닥시장 상장규정", market: "코스닥시장", bookid }, today);
+  return { r, text: renderRevisionBlock(r) };
+};
+let n = 0; const ok = (name, f) => { f(); n++; console.log("통과", name); };
+
+let x = await run("600");
+ok("옛 번호로 열어도 현행 판을 다시 연다", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["600", "800"]); assert.match(x.r.html, /본문 800/); });
+ok("시행 전 개정을 알리고 9999년 항목은 뺀다", () => { assert.deepEqual(x.r.pending.map((p) => p.cha), [61]); assert.match(x.text, /제61차.*2027-01-01 시행/); assert.doesNotMatch(x.text, /9999/); });
+ok("최근 1년 개정만 센다", () => assert.match(x.text, /앞 개정 2건: 제59차 2026-09-10, 제57차 2026-07-02/));
+ok("개정일 뒤 예고만, 이 규정 것만", () => { assert.deepEqual(x.r.notices.map((v) => v.id + v.relation), ["1related", "2exact"]); assert.match(x.text, /용어 정비 \/ 의견 제출기한 2026\. 12\. 29\.\(화\)/); assert.doesNotMatch(x.text, /krx\.co\.kr/); });
+x = await run("800"); ok("현행 번호면 한 번만 연다", () => assert.deepEqual(opened, ["800"]));
+x = await run("900"); ok("시행 전 번호로 열려도 현행", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["900"]); });
+x = await run("600", "2027-01-01"); ok("시행일이 되면 새 판으로 바뀐다(본문이 아직 옛 판이면 경고)", () => { assert.equal(x.r.current.cha, 61); assert.equal(x.r.pending.length, 0); assert.match(x.text, /⚠ 연혁상 현행은 제61차인데 받은 본문은 제60차/); });
+x = await run("600", "2026-12-26", { noHistory: true }); ok("연혁을 못 읽으면 경고", () => assert.match(x.text, /최신 판 여부 미확인/));
+x = await run("600", "2026-12-26", { stuck: true }); ok("옛 본문이 오면 경고", () => assert.match(x.text, /받은 본문은 제57차/));
+x = await run("800", "2026-12-26", { noList: true }); ok("예고 목록 실패를 '없음'으로 쓰지 않는다", () => { assert.match(x.text, /개정 예고 미확인/); assert.doesNotMatch(x.text, /개정 예고: 없음/); });
+ok("예고 제목 대조", () => {
+  const f = (t, r, m) => noticeRelation(t, r, m);
+  assert.equal(f("유가증권시장 공시규정 및 같은 규정 시행세칙 개정 예고", "유가증권시장 공시규정", "유가증권시장"), "exact");
+  assert.equal(f("유가증권시장 공시규정 및 같은 규정 시행세칙 개정 예고", "유가증권시장 공시규정 시행세칙", "유가증권시장"), "exact");
+  assert.equal(f("코스닥시장 공시규정 시행세칙 개정 예고", "코스닥시장 공시규정", "코스닥시장"), "related");
+  assert.equal(f("증권시장 청산결제 업무규정 개정 예고", "유가증권시장 업무규정", "유가증권시장"), null);
+  assert.equal(f("파생상품시장 업무규정  개정 예고", "파생상품시장 업무규정 시행세칙", "파생상품시장"), "related");
+});
+ok("한국 날짜", () => assert.equal(todayKst(new Date("2026-12-31T15:00:00Z")), "2027-01-01"));
+ok("매핑표 번호 중복 없음", () => { const ids = Object.values(RULE_LOOKUP).map((v) => v.bookid); assert.equal(new Set(ids).size, ids.length); });
+ok("예고 본문 형식이 바뀌면 빈 글", () => assert.equal(parseNoticeBody("<p>다른 화면</p>"), ""));
+console.log(`\n${n}개 통과`);
