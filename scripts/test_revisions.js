@@ -30,7 +30,8 @@ globalThis.fetch = async (url, init = {}) => {
     const id = p.get("bookid"); opened.push(id);
     if (opts.noHistory) return res("<p>제1조(목적) 본문</p>");
     if (opts.stuck) return res(page("600"));
-    return res(page(id === "900" ? "800" : id)); // 시행 전 판을 열면 포털이 현행을 보여 준다
+    if (p.get("oldyn") === "N" && !opts.noPending) return res(page(id)); // 화면의 '시행예정규정보기'와 같은 호출
+    return res(page(id === "900" ? "800" : id)); // 그냥 시행 전 판을 열면 포털이 현행을 보여 준다
   }
   if (url.endsWith("pdsListData.do")) return opts.noList ? res("err", 500) : res(JSON.stringify({ total: 4, result: ROWS }));
   if (url.endsWith("pdsView.do")) return res(NOTICE);
@@ -44,12 +45,12 @@ const run = async (bookid, today = "2026-12-26", o = {}) => {
 let n = 0; const ok = (name, f) => { f(); n++; console.log("통과", name); };
 
 let x = await run("600");
-ok("옛 번호로 열어도 현행 판을 다시 연다", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["600", "800"]); assert.match(x.r.html, /본문 800/); });
+ok("옛 번호로 열어도 현행 판을 다시 연다", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["600", "800", "900"]); assert.match(x.r.html, /본문 800/); });
 ok("시행 전 개정을 알리고 9999년 항목은 뺀다", () => { assert.deepEqual(x.r.pending.map((p) => p.cha), [61]); assert.match(x.text, /제61차.*2027-01-01 시행/); assert.doesNotMatch(x.text, /9999/); });
 ok("최근 1년 개정만 센다", () => assert.match(x.text, /앞 개정 2건: 제59차 2026-09-10, 제57차 2026-07-02/));
 ok("개정일 뒤 예고만, 이 규정 것만", () => { assert.deepEqual(x.r.notices.map((v) => v.id + v.relation), ["1related", "2exact"]); assert.match(x.text, /용어 정비 \/ 의견 제출기한 2026\.12\.29/); assert.doesNotMatch(x.text, /krx\.co\.kr/); });
-x = await run("800"); ok("현행 번호면 한 번만 연다", () => assert.deepEqual(opened, ["800"]));
-x = await run("900"); ok("시행 전 번호로 열려도 현행", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["900"]); });
+x = await run("800"); ok("현행 번호면 한 번만 연다", () => assert.deepEqual(opened, ["800", "900"]));
+x = await run("900"); ok("시행 전 번호로 열려도 현행", () => { assert.equal(x.r.bookid, "800"); assert.deepEqual(opened, ["900", "900"]); });
 x = await run("600", "2027-01-01"); ok("시행일이 되면 새 판으로 바뀐다(본문이 아직 옛 판이면 경고)", () => { assert.equal(x.r.current.cha, 61); assert.equal(x.r.pending.length, 0); assert.match(x.text, /⚠ 연혁상 현행은 제61차인데 받은 본문은 제60차/); });
 x = await run("600", "2026-12-26", { noHistory: true }); ok("연혁을 못 읽으면 경고", () => assert.match(x.text, /최신 판 여부 미확인/));
 x = await run("600", "2026-12-26", { stuck: true }); ok("옛 본문이 오면 경고", () => assert.match(x.text, /받은 본문은 제57차/));
