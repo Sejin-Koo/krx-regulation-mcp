@@ -40,6 +40,7 @@ ok("조 번호 없는 부칙: 조문 제목의 낱말이 있으면 싣고, 가�
   assert.doesNotMatch(other.split("앞부분만")[0], /매매거래정지에는/); assert.match(other, /1건 — 앞부분만[^\n]*\n· 부칙 <제2342호, 2025\. 7\. 9\.> 제7조\(매매거래정지에 관한 경과조치\)/);
   assert.doesNotMatch(other, /앞부분만[\s\S]*시행일/);
 });
+ok("시행일뿐인 부칙은 싣지 않고, 다른 말이 붙으면 싣는다", () => { assert.equal(unnumbered("이 규정은 2026년 9월 23일부터 시행한다."), false); assert.equal(unnumbered("이 세칙은 2026년 10월 2일부터 시행한다."), false); assert.equal(unnumbered("이 규정은 2026년 9월 23일부터 시행한다. 다만, 이미 정지된 종목은 종전에 따른다."), true); });
 ok("다른 법의 조 번호·자기 조 번호 구분", () => { assert.equal(unnumbered("제4조(정지에 관한 경과조치) 종전의 규정을 적용한다."), true); assert.equal(unnumbered("제5조(적용례) 제47조는 새 법인부터 적용한다."), false); assert.equal(unnumbered("제1조(시행일) 이 규정은 시행한다."), false); });
 ok("구조가 바뀌면 null", () => assert.equal(parseRule("<p>제1조(목적) 본문</p>"), null));
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
