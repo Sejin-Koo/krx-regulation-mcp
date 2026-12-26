@@ -1,7 +1,8 @@
 // 시행 전 개정안 시험 — 예고안 글 읽기, 확정 조문 비교, 첨부 고르기, 조회 흐름(네트워크 없음)
 import assert from "node:assert/strict";
 import { parseRule } from "../lib/articles.js";
-import { diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
+import { annexChange, annexLines, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
+import { parseAnnexList } from "../lib/annex.js";
 import { fetchCurrentRule } from "../lib/rule_krx_client.js";
 import { renderRevisionBlock } from "../lib/revisions.js";
 
@@ -121,4 +122,23 @@ x = await go({ server: "a.pdf" }, { key: "8" });
 ok("새로 생기는 조문", () => assert.match(x.t, /제8조는 이 개정으로 새로 생깁니다:\n제8조\(제목\)/));
 x = await go({ server: "b.pdf", convertFail: true, pendingFail: true }, { key: "6" });
 ok("읽지 못하면 '미확인'으로 알리고 '바뀌지 않음'이라고 하지 않는다", () => { assert.equal((x.t.match(/미확인/g) || []).length, 3); assert.match(x.t, /고장/); assert.doesNotMatch(x.t, /바뀌지 않/); });
+// ── 별표: 원본 파일끼리 비교 ──
+const AX = (rev, sv) => parseAnnexList(`<p class="byulText"><span onclick="downFile('시행세칙'+'_'+'99차'+'_'+'관리종목 지정.hwp','${sv}','ATTACH');">[별표 10] 관리종목 지정 시기 <개정 ${rev}></span></p>`);
+const sheet = (days, extra = "") => `[문서 정보 — 파일 정보]\n제목: x\n\n관리종목 지정 시기 / 1. 보통주식 / \\| 지정 사유 \\| 해제 시기 \\| / \\| --- \\| --- \\| / \\| 1) 시가총액 미달 / (규정 제53조) \\| ${days}일 이상 계속된 날 \\| / \\| 2) 매출액 미달 \\| 다음 날 \\|${extra}`;
+ok("별표 목록에서 원본 파일 주소를 뽑는다", () => {
+  const [a] = AX("2026.3.16", "111.hwp");
+  assert.deepEqual(a.file, { name: "시행세칙_99차_관리종목 지정.hwp", server: "111.hwp", folder: "ATTACH" });
+});
+ok("별표 표의 칸을 줄로 풀어 달라진 칸만 준다", () => {
+  const h = diffText(annexLines(sheet(10)), annexLines(sheet(45, " / \\| 3) 주가 미달 \\| 45일 \\|")));
+  assert.deepEqual(h.map((v) => v.type), ["change", "add"]);
+  assert.match(h[0].before, /【10】일/); assert.match(h[0].after, /【45】일/); assert.match(h[1].after, /3\) 주가 미달/);
+});
+ok("같은 별표는 후보가 아니고, 파일이 바뀌면 후보", () => {
+  assert.equal(annexChange(AX("2026.3.16", "1"), AX("2026.3.16", "1"), "별표10"), null);
+  assert.ok(annexChange(AX("2026.3.16", "1"), AX("2026.3.16", "2"), "별표10"));
+});
+const shown = (annexText) => renderProposals({ today: "2026-12-26", annexes: AX("2026.3.16", "1"), drafts: [], notices: [], pending: [], decided: [{ rev: { cha: 61, effective: "2027-01-01", no: "" }, rule: parseRule(NEXT), header: null, annexes: AX("2026.3.16, 2027.1.1", "2"), annexText }] }, parseRule(CUR), { annex: "별표10" }, "코스닥시장 상장규정 시행세칙");
+ok("의결된 별표 개정: 달라지는 칸을 보여 준다", () => { const t = shown({ 별표10: { before: sheet(10), after: sheet(45) } }); assert.match(t, /\[별표10\] 바뀝니다/); assert.match(t, /【10】일[\s\S]*【45】일/); assert.doesNotMatch(t, /미확인/); });
+ok("별표 원본을 못 읽으면 '내용 미확인'", () => assert.match(shown({ 별표10: { error: "시간 초과" } }), /별표 원본을 읽지 못했습니다\(시간 초과\)[\s\S]*내용 미확인/));
 console.log(`${n}개 통과`);
