@@ -1,7 +1,7 @@
 // 시행 전 개정안 시험 — 예고안 글 읽기, 확정 조문 비교, 첨부 고르기, 조회 흐름(네트워크 없음)
 import assert from "node:assert/strict";
 import { parseRule } from "../lib/articles.js";
-import { annexChange, annexLines, placeOcrPages, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals } from "../lib/pending.js";
+import { annexChange, annexLines, placeOcrPages, diffText, draftBlocks, draftKeys, markWords, parseAttachments, parseDraft, pickDraftFile, renderProposals, appliedState } from "../lib/pending.js";
 import { parseAnnexList, renderAnnex } from "../lib/annex.js";
 import { fetchCurrentRule } from "../lib/rule_krx_client.js";
 import { renderRevisionBlock } from "../lib/revisions.js";
@@ -80,6 +80,20 @@ ok("첨부 고르기", () => {
   assert.equal(p(["유가증권시장 공시규정 개정에 관한 예고.pdf"]), undefined);
   assert.equal(p(["파생상품시장 업무규정 시행세칙 일부개정에 관한 예고.pdf", "파생상품시장 업무규정 일부개정세칙안.pdf"], "파생상품시장 업무규정 시행세칙", "파생상품시장"), "파생상품시장 업무규정 일부개정세칙안.pdf");
   assert.deepEqual(parseAttachments(`<li onclick="downFile('안.pdf','1.pdf','BBS')">`), [{ name: "안.pdf", server: "1.pdf", folder: "BBS" }]);
+});
+
+// 이미 시행된 예고안(KRX금시장 운영규정 시행세칙 2026-11-11 예고의 문장과 포털 제30차·제31차 조문)
+ok("예고안이 현행 조문에 들어갔는지 문구로 가린다", () => {
+  const d = { effective: ["2026-12-14"], blocks: [
+    { head: "제44조의2제1항", text: "제44조의2제1항 중 “제78조의2제3항에서”를 “제78조의2제4항에서”로 하고, 같은 조 제2항 중 “제78조의2제7항”을 “제78조의2제8항”으로 한다." },
+    { head: "제44조의3", text: "제44조의3 중 “제78조의2제6항에서”를 “제78조의2제7항에서”로 한다.\n[별표 2] 제2호 표 중 ‘Istanbul Gold Refinery’ 란 다음에 신설한다." }] };
+  const rule = (a, b, c) => ({ articles: [{ key: "44-2", text: `제44조의2(신청시간) ① 규정 제78조의2 제${a}항에서 "세칙이 정하는 시간"은 ② 규정 제78조의2 제${b}항에 따른 신청시한은` }, { key: "44-3", text: `제44조의3(가격범위) 규정 제78조의2 제${c}항에서 "세칙이 정하는 가격"이란` }] });
+  const cur = { effective: "2026-12-14" };
+  assert.equal(appliedState(d, rule(4, 8, 7), cur), "applied");
+  assert.equal(appliedState(d, rule(3, 7, 6), cur), "maybe"); // 같은 날 시행됐지만 이 안이 없는 제30차
+  assert.equal(appliedState(d, rule(4, 8, 7), { effective: "2026-04-18" }), ""); // 시행일이 다르면 판단하지 않는다
+  assert.equal(appliedState({ effective: ["2026-12-14"], blocks: [{ head: "제5조", text: "제5조를 삭제한다." }] }, rule(4, 8, 7), cur), "maybe");
+  assert.equal(appliedState(null, rule(4, 8, 7), cur), "");
 });
 
 // 조회 흐름: 의결된 시행 전 판(61차)과 그 뒤에 올라온 예고 하나
