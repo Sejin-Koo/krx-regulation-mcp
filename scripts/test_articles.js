@@ -1,6 +1,6 @@
 // 조문 자르기·관련 부칙 시험(네트워크 없음). 포털 응답과 같은 모양의 HTML을 쓴다.
 import assert from "node:assert/strict";
-import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered, mentionsAnnex, wholeRevision, titleDate, effectiveGap } from "../lib/articles.js";
+import { articleKey, parseRule, findArticle, relatedAddenda, renderAddenda, recentAddenda, toText, unnumbered, mentionsAnnex, wholeRevision, titleDate, effectiveGap, headerEffective } from "../lib/articles.js";
 
 const icon = `<img src="../../resources/images/common/icon_print.gif" class="histIcon" alt="조항 인쇄"/>`;
 const jo = (a, t, b) => `<div id="1${a.length}">${icon}<div class="Mjo" id="jo"><a name="${a}" style="x"><strong>${t}</strong></a>${b} <br/></div><br/></div>\n`;
@@ -77,6 +77,15 @@ ok("연혁과 부칙의 시행일이 다르면 부칙을 따르게 한다", () =
   const cur = { effective: "2025-09-22" }, x = r("부칙 <제2355호, 2025. 09. 22.>", "이 규정은 2025년 11월 3일부터 시행한다.");
   assert.match(effectiveGap(x, cur, T), /시행일은 2025-11-03로/); assert.doesNotMatch(effectiveGap(x, cur, T), /시행 전/); assert.match(effectiveGap(x, cur, "2025-10-01"), /아직 시행 전/);
   assert.equal(effectiveGap(x, { effective: "2025-11-03" }, T), ""); assert.equal(effectiveGap(r("부칙 <제2432호, 2026-04-20>", "세칙으로 정하는 날부터 시행한다."), cur, T), ""); assert.equal(effectiveGap(x, null, T), "");
+});
+ok("부칙이 시행일을 세칙에 맡기면 본문 머리의 시행일로 대조한다(배출권·신종증권 본규정)", () => {
+  const r = { addenda: [{ title: "부칙 <제2363호, 2025-10-13>", clauses: ["이 규정은 세칙으로 정하는 날부터 시행한다."] }] }, cur = { effective: "2025-10-13" };
+  const h = (d) => headerEffective(`<p class="jang" style="color:#000">[일부개정 2025. 10. 13 규정 제2363호 &lt;시행일 : ${d}&gt;]</p><p class="jang">제1장</p>`);
+  assert.equal(h("2025. 11. 24"), "2025-11-24"); assert.equal(h("2025. 1. 3."), "2025-01-03"); assert.equal(headerEffective('<p class="jang">제1장 총칙</p><p class="jang">&lt;시행일 : 2020. 1. 1&gt;</p>'), null);
+  const g = effectiveGap(r, cur, T, h("2025. 11. 24")); assert.match(g, /시행일은 2025-11-24로/); assert.match(g, /본문 머리/); assert.doesNotMatch(g, /시행 전/);
+  assert.match(effectiveGap(r, cur, "2025-11-01", h("2025. 11. 24")), /아직 시행 전/);
+  assert.equal(effectiveGap(r, cur, T, h("2025. 10. 13")), ""); assert.equal(effectiveGap(r, cur, T, null), "");
+  const dated = { addenda: [{ title: "부칙 <제1호, 2025. 10. 13.>", clauses: ["이 규정은 2025년 10월 13일부터 시행한다."] }] }; assert.equal(effectiveGap(dated, cur, T, h("2025. 11. 24")), "", "부칙에 날짜가 있으면 부칙이 기준");
 });
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
 console.log(`\n${n}개 통과`);

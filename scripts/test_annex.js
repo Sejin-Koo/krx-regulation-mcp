@@ -75,7 +75,11 @@ ok("원본을 못 읽으면 저장본을 이어 붙이지 않고 미확인으로
 // ④ 새로 등록한 시행세칙과 예고 짝짓기
 ok("등록 이름", () => {
   for (const r of [N, M, "배출권 거래시장 운영규정 시행세칙", "KRX금시장 운영규정 시행세칙", "KRX석유시장 운영규정 시행세칙", "장외파생상품 청산업무규정 시행세칙", "거래정보저장업무규정 시행세칙", "분쟁조정규정시행세칙"]) { const e = findRuleEntry(r); assert.ok(e.bookid, r); assert.equal(e.asked, undefined, r); }
-  assert.equal(findRuleEntry("회원관리규정").bookid, "210073008"); assert.match(findRuleEntry("KRX금시장 운영규정").asked, /금시장/);
+  assert.equal(findRuleEntry("회원관리규정").bookid, "210073008");
+  // 본규정(2.9.0) — 시행세칙이 아니라 제 이름으로 열린다
+  for (const [r, id] of [["신종증권시장 운영규정", "210124215"], ["배출권 거래시장 운영규정", "210132254"], ["KRX금시장 운영규정", "330022486"], ["KRX석유시장 운영규정", "204847392"], ["장외파생상품 청산업무규정", "210124485"], ["거래정보저장업무규정", "204847960"], ["분쟁조정규정", "210015705"]]) { const e = findRuleEntry(r); assert.equal(e.bookid, id, r); assert.equal(e.asked, undefined, r); }
+  // 이름이 비슷한 다른 규정을 물으면 ⚠로 알린다
+  for (const r of ["KRX금시장 시장감시 및 분쟁조정 규정", "배출권 거래시장 시장감시 및 분쟁조정 규정", "배출권 거래시장 시장감시 및 분쟁조정 규정 시행세칙"]) { const e = findRuleEntry(r); assert.ok(!e || e.asked, r); }
 });
 ok("다른 규정의 예고를 짝으로 세지 않는다", () => {
   assert.equal(noticeRelation("KRX금시장 시장감시 및 분쟁조정 규정 개정 예고", "분쟁조정규정 시행세칙", ""), null);
