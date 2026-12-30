@@ -87,5 +87,12 @@ ok("부칙이 시행일을 세칙에 맡기면 본문 머리의 시행일로 대
   assert.equal(effectiveGap(r, cur, T, h("2025. 10. 13")), ""); assert.equal(effectiveGap(r, cur, T, null), "");
   const dated = { addenda: [{ title: "부칙 <제1호, 2025. 10. 13.>", clauses: ["이 규정은 2025년 10월 13일부터 시행한다."] }] }; assert.equal(effectiveGap(dated, cur, T, h("2025. 11. 24")), "", "부칙에 날짜가 있으면 부칙이 기준");
 });
+ok("마지막 부칙이 다른 규정의 개정에 딸린 것이어도 앞 개정의 날짜로 알리지 않는다(코스닥 소속부 운영기준)", () => {
+  const r = (title, c) => ({ addenda: [{ title: "부칙 <제281호, 2012. 4. 20.>", clauses: ["이 기준은 2012년 4월 23일부터 시행한다."] }, { title, clauses: [c] }] });
+  const x = r("부칙(코스닥시장 상장심사지침) <제751호, 2021. 10. 29.>", "제1조(시행일) 이 지침은 2021년 11월 1일부터 시행한다.");
+  assert.equal(effectiveGap(x, { effective: "2021-11-01" }, T, "2021-11-01"), ""); assert.match(effectiveGap(x, { effective: "2021-10-29" }, T), /2021-11-01로/);
+  const y = r("부칙(심의·자문위원회설치및운영규정) <제2247호, 2024. 9. 10.>", "제1조(시행일) 이 규정은 규정 제2246호 조직관리규정(2024. 9. 10. 개정)의 시행일부터 시행한다.");
+  assert.equal(effectiveGap(y, { effective: "2024-09-10" }, T, "2024-09-10"), "");
+});
 ok("그림은 표시를 남긴다", () => assert.match(toText(`가 <img src="a.gif"> 나${icon}`), /^가 \[그림 — 포털 원문에서 확인\] 나$/));
 console.log(`\n${n}개 통과`);

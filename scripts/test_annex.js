@@ -6,7 +6,7 @@ import { buildServer } from "../lib/server.js";
 import { annexKey } from "../lib/annex.js";
 import { mentionsAnnex } from "../lib/articles.js";
 import { noticeRelation } from "../lib/revisions.js";
-import { findRuleEntry } from "../lib/rule_krx_client.js";
+import { findRuleEntry, RULE_LOOKUP } from "../lib/rule_krx_client.js";
 
 const hist = (id, cha, line) => `<div style="border:1px dotted #CCC;padding:3px;cursor:pointer;background-color:#efefef;" onclick=" goRegulationView('${id}','N', '${cha}')">\r\n\t<div style="color:black;"><b style="font-size:14px;">이름</b></div>\r\n<div style="color:rgba(139, 184, 243, 1);font-size:13px;">${line}</div>\r\n</div>`;
 const jo = (n, t, b) => `<div class="Mjo" id="jo"><a name="bon${n}" style="x"><strong>제${n}조(${t})</strong></a>${b}</div>`;
@@ -78,8 +78,12 @@ ok("등록 이름", () => {
   assert.equal(findRuleEntry("회원관리규정").bookid, "210073008");
   // 본규정(2.9.0) — 시행세칙이 아니라 제 이름으로 열린다
   for (const [r, id] of [["신종증권시장 운영규정", "210124215"], ["배출권 거래시장 운영규정", "210132254"], ["KRX금시장 운영규정", "330022486"], ["KRX석유시장 운영규정", "204847392"], ["장외파생상품 청산업무규정", "210124485"], ["거래정보저장업무규정", "204847960"], ["분쟁조정규정", "210015705"]]) { const e = findRuleEntry(r); assert.equal(e.bookid, id, r); assert.equal(e.asked, undefined, r); }
-  // 이름이 비슷한 다른 규정을 물으면 ⚠로 알린다
-  for (const r of ["KRX금시장 시장감시 및 분쟁조정 규정", "배출권 거래시장 시장감시 및 분쟁조정 규정", "배출권 거래시장 시장감시 및 분쟁조정 규정 시행세칙"]) { const e = findRuleEntry(r); assert.ok(!e || e.asked, r); }
+  assert.equal(Object.keys(RULE_LOOKUP).length, 81, "포털 현행 81건");
+  const opens = (q) => { const e = findRuleEntry(q); return e && (e.multiple ? e.multiple.length : [e.name, !!e.asked].join("|")); };
+  assert.equal(opens("KRX금시장 시장감시 및 분쟁조정 규정"), "KRX금시장 시장감시 및 분쟁조정 규정|false"); assert.equal(opens("금시장 시장감시 및 분쟁조정 규정"), "KRX금시장 시장감시 및 분쟁조정 규정|true");
+  assert.equal(opens("배출권 거래시장 시장감시 및 분쟁조정 규정 시행세칙"), "배출권 거래시장 시장감시 및 분쟁조정 규정 시행세칙|false"); assert.equal(opens("시장감시 및 분쟁조정 규정"), 4);
+  assert.equal(opens("증권ㆍ파생상품시장 증거금 관리지침"), "증권·파생상품시장 증거금 관리지침|false"); assert.equal(opens("공정공시 운영기준"), 2);
+  assert.equal(opens("한국거래소 정관"), "한국거래소 정관|false"); assert.equal(opens("퓨처링크 정관"), null); assert.equal(opens("파생상품시장 업무규정"), "파생상품시장 업무규정|false");
 });
 ok("다른 규정의 예고를 짝으로 세지 않는다", () => {
   assert.equal(noticeRelation("KRX금시장 시장감시 및 분쟁조정 규정 개정 예고", "분쟁조정규정 시행세칙", ""), null);
