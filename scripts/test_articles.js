@@ -82,7 +82,7 @@ ok("부칙이 시행일을 세칙에 맡기면 본문 머리의 시행일로 대
   const r = { addenda: [{ title: "부칙 <제2363호, 2025-10-13>", clauses: ["이 규정은 세칙으로 정하는 날부터 시행한다."] }] }, cur = { effective: "2025-10-13" };
   const h = (d) => headerEffective(`<p class="jang" style="color:#000">[일부개정 2025. 10. 13 규정 제2363호 &lt;시행일 : ${d}&gt;]</p><p class="jang">제1장</p>`);
   assert.equal(h("2025. 11. 24"), "2025-11-24"); assert.equal(h("2025. 1. 3."), "2025-01-03"); assert.equal(headerEffective('<p class="jang">제1장 총칙</p><p class="jang">&lt;시행일 : 2020. 1. 1&gt;</p>'), null);
-  const g = effectiveGap(r, cur, T, h("2025. 11. 24")); assert.match(g, /시행일은 2025-11-24로/); assert.match(g, /본문 머리/); assert.doesNotMatch(g, /시행 전/);
+  const g = effectiveGap(r, cur, T, h("2025. 11. 24")); assert.match(g, /시행일은 2025-11-24로/); assert.match(g, /본문 머리/); assert.match(g, /시행세칙의 article_no='부칙'도/); assert.doesNotMatch(effectiveGap({ addenda: [{ title: "부칙 <제1호, 2025. 10. 13.>", clauses: ["이 규정은 2025년 11월 24일부터 시행한다."] }] }, cur, T), /article_no/); assert.doesNotMatch(g, /시행 전/);
   assert.match(effectiveGap(r, cur, "2025-11-01", h("2025. 11. 24")), /아직 시행 전/);
   assert.equal(effectiveGap(r, cur, T, h("2025. 10. 13")), ""); assert.equal(effectiveGap(r, cur, T, null), "");
   const dated = { addenda: [{ title: "부칙 <제1호, 2025. 10. 13.>", clauses: ["이 규정은 2025년 10월 13일부터 시행한다."] }] }; assert.equal(effectiveGap(dated, cur, T, h("2025. 11. 24")), "", "부칙에 날짜가 있으면 부칙이 기준");
