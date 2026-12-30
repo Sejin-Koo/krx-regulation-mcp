@@ -78,7 +78,7 @@ ok("연혁과 부칙의 시행일이 다르면 부칙을 따르게 한다", () =
   assert.match(effectiveGap(x, cur, T), /시행일은 2025-11-03로/); assert.doesNotMatch(effectiveGap(x, cur, T), /시행 전/); assert.match(effectiveGap(x, cur, "2025-10-01"), /아직 시행 전/);
   assert.equal(effectiveGap(x, { effective: "2025-11-03" }, T), ""); assert.equal(effectiveGap(r("부칙 <제2432호, 2026-04-20>", "세칙으로 정하는 날부터 시행한다."), cur, T), ""); assert.equal(effectiveGap(x, null, T), "");
 });
-ok("부칙이 시행일을 세칙에 맡기면 본문 머리의 시행일로 대조한다(배출권·신종증권 본규정)", () => {
+ok("부칙이 시행일을 세칙에 맡기면 본문 머리의 시행일로 대조한다(신종증권 본규정)", () => {
   const r = { addenda: [{ title: "부칙 <제2363호, 2025-10-13>", clauses: ["이 규정은 세칙으로 정하는 날부터 시행한다."] }] }, cur = { effective: "2025-10-13" };
   const h = (d) => headerEffective(`<p class="jang" style="color:#000">[일부개정 2025. 10. 13 규정 제2363호 &lt;시행일 : ${d}&gt;]</p><p class="jang">제1장</p>`);
   assert.equal(h("2025. 11. 24"), "2025-11-24"); assert.equal(h("2025. 1. 3."), "2025-01-03"); assert.equal(headerEffective('<p class="jang">제1장 총칙</p><p class="jang">&lt;시행일 : 2020. 1. 1&gt;</p>'), null);
